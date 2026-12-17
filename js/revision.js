@@ -319,16 +319,13 @@ function attachEvents() {
 
       // Revise Now
             // Revise Now
-      if (e.target.closest('[data-revise-now-item]')) {
-        e.preventDefault();
-        e.stopPropagation();
-        const newRev = markSubtopicRevised(topicId, subtopicId);
-        renderAll();
-        if (newRev) {
-          showToast(`✅ Revised! Total: ${newRev.count}`, 'success');
-        }
-        return;
-      }
+      // Revise Now → Timer par bhejo
+if (e.target.closest('[data-revise-now-item]')) {
+  e.preventDefault();
+  e.stopPropagation();
+  window.location.href = `timer.html?id=${topicId}&subtopicId=${subtopicId}&type=revision`;
+  return;
+}
 
       // ⚡ NAYA: View History
       if (e.target.closest('[data-view-history]')) {

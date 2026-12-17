@@ -86,6 +86,9 @@ function populateSubjects() {
 function checkUrlTopic() {
   const params = new URLSearchParams(window.location.search);
   const topicId = params.get('id') || params.get('topicId');
+  const subtopicId = params.get('subtopicId');
+  const sessionType = params.get('type');
+
   if (!topicId) return;
   const topic = getTopic(topicId);
   if (!topic) return;
@@ -96,9 +99,24 @@ function checkUrlTopic() {
 
   subjectSelect.value = topic.subject;
   populateTopics(topic.subject);
+
   setTimeout(() => {
     topicSelect.value = topic.id;
     populateSubtopics(topicId);
+
+    // Subtopic auto-select (agar URL mein hai)
+    if (subtopicId) {
+      const subSelect = document.getElementById('subtopicSelect');
+      if (subSelect) subSelect.value = subtopicId;
+    }
+
+    // Session type auto-select (agar URL mein hai)
+    if (sessionType) {
+      currentSessionType = sessionType;
+      document.querySelectorAll('#sessionTypeChips .timer-type-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.sessionType === sessionType);
+      });
+    }
   }, 50);
 }
 
