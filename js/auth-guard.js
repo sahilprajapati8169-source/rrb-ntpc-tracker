@@ -1,14 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// 1. Apna Firebase Config yahan ek baar paste karo
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
+// 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO (Bilkul same jo login.html mein hai)
 const firebaseConfig = {
   apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
   authDomain: "rrb-ntpc-tracker.firebaseapp.com",
@@ -18,43 +12,63 @@ const firebaseConfig = {
   appId: "1:487202422269:web:af09fac7a334d156fc2d94"
 };
 
-// Initialize Firebase
-
-// 2. Firebase start karo
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// 3. Har page par automatic login check lagao
+// Har page par automatic login check
 onAuthStateChanged(auth, (user) => {
   if (!user) {
-    // Agar login nahi hai to login.html par bhej do
+    console.log("❌ User login nahi hai, login.html par bhej rahe hain");
     window.location.href = 'login.html';
   } else {
-    console.log("Logged in as:", user.email);
-    // Jis page par ho, usko bata do ki user ready hai
+    console.log("✅ User Logged In:", user.email, "UID:", user.uid);
     window.dispatchEvent(new CustomEvent('user-ready', { detail: user }));
   }
 });
 
-// 4. Data save/load ke common functions (taaki baaki files mein kaam aaye)
+// 🔥 Data Save to Firestore
 export async function saveUserData(data) {
   const user = auth.currentUser;
-  if (!user) return;
-  await setDoc(doc(db, "users", user.uid), data, { merge: true });
+  if (!user) {
+    console.error("❌ saveUserData: User login nahi hai (auth.currentUser null)");
+    return;
+  }
+  try {
+    await setDoc(doc(db, "users", user.uid), data, { merge: true });
+    console.log("✅ Cloud sync success! Data Firestore mein save ho gaya.");
+  } catch (e) {
+    console.error("❌ Cloud sync FAILED:", e.code, e.message);
+  }
 }
 
+// 🔥 Data Load from Firestore (ek baar)
 export async function loadUserData() {
   const user = auth.currentUser;
   if (!user) return null;
-  const snap = await getDoc(doc(db, "users", user.uid));
-  return snap.exists() ? snap.data() : {};
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    return snap.exists() ? snap.data() : {};
+  } catch (e) {
+    console.error("❌ Load data failed:", e.message);
+    return null;
+  }
 }
 
+// 🔥 Real-time Sync (dusre device par turant update)
 export function listenUserData(callback) {
   const user = auth.currentUser;
   if (!user) return;
   onSnapshot(doc(db, "users", user.uid), (snap) => {
     if (snap.exists()) callback(snap.data());
+  }, (error) => {
+    console.error("❌ Listener error:", error.message);
+  });
+}
+
+// Logout
+export function logout() {
+  signOut(auth).then(() => {
+    window.location.href = 'login.html';
   });
 }

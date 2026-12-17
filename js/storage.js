@@ -20,6 +20,10 @@ let syncTimeout = null;
 function triggerCloudSync() {
   if (syncTimeout) clearTimeout(syncTimeout);
   syncTimeout = setTimeout(() => {
+    if (!auth.currentUser) {
+      console.log('⚠️ User not logged in, skipping cloud sync');
+      return;
+    }
     const allData = {};
     Object.values(STORAGE_KEYS).forEach(k => {
       const raw = localStorage.getItem(k);
@@ -85,7 +89,7 @@ window.addEventListener('user-ready', async () => {
     });
     if (changed) {
       console.log('🔄 Cloud se naya data aaya');
-      window.dispatchEvent(new CustomEvent('data-synced'));
+      window.location.reload(); // ✅ Ye line add karo
     }
   });
 });
