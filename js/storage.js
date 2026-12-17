@@ -80,67 +80,47 @@ function clearAllData() {
 
 // ---------- CLOUD SYNC LISTENER (NEW DEVICE PAR DATA LAANE KE LIYE) ----------
 // ---------- CLOUD SYNC LISTENER ----------
-let hasLoadedFromCloud = false; // ✅ Flag taaki sirf ek baar load ho
-
+// ---------- CLOUD SYNC LISTENER (NO RELOAD) ----------
 window.addEventListener('user-ready', async () => {
-  if (hasLoadedFromCloud) return;
-  console.log("🟢 user-ready event mila, cloud se data load kar rahe hain...");
-  
-  // 1. Cloud se data load karo
+  console.log("🟢 user-ready: cloud se data load kar rahe hain...");
+
+  // 1. Cloud se data load karo (agar cloud mein data hai)
   const cloudData = await loadUserData();
-  
+
   if (cloudData && Object.keys(cloudData).length > 0) {
     isSyncing = true;
-    console.log("📥 Cloud se data mila, localStorage mein daal rahe hain...");
-    
-    let changed = false;
+    console.log("📥 Cloud data mila, localStorage mein daal rahe hain...");
     Object.keys(cloudData).forEach(key => {
-      const localRaw = localStorage.getItem(key);
-      const cloudStr = JSON.stringify(cloudData[key]);
-      if (localRaw !== cloudStr) {
-        localStorage.setItem(key, cloudStr);
-        changed = true;
-      }
+      localStorage.setItem(key, JSON.stringify(cloudData[key]));
     });
-    
     isSyncing = false;
-    hasLoadedFromCloud = true;
-
-    if (changed) {
-      console.log("🔄 Data update hua, page reload ho raha hai...");
-      // ✅ Reload ki jagah event bhejo, ya ek baar reload karo
-      window.dispatchEvent(new CustomEvent('data-synced'));
-      // Agar tumhare dashboard.js mein data-synced listener nahi hai, to reload karo:
-      setTimeout(() => window.location.reload(), 500);
+    console.log("✅ Cloud data loaded to localStorage");
+    // ✅ RELOAD NAHI karenge! Data localStorage mein aa gaya, ab UI apne aap update ho jayega
+    window.dispatchEvent(new CustomEvent('data-synced'));
+  } else {
+    // Cloud empty hai — local data cloud pe upload karo
+    const localTopics = localStorage.getItem(STORAGE_KEYS.TOPICS);
+    if (localTopics && JSON.parse(localTopics).length > 0) {
+      console.log("⚠️ Cloud empty, local data upload kar rahe hain...");
+      const allData = {};
+      Object.values(STORAGE_KEYS).forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw !== null) {
+          try { allData[k] = JSON.parse(raw); } catch(e) {}
+        }
+      });
+      await saveUserData(allData);
+      console.log("✅ Local data cloud pe upload ho gaya!");
     }
-    return;
   }
-  
-  // 2. Cloud empty hai to local data upload karo
-  const localTopics = localStorage.getItem(STORAGE_KEYS.TOPICS);
-  if (localTopics && JSON.parse(localTopics).length > 0) {
-    console.log("⚠️ Cloud empty hai, local data upload kar rahe hain...");
-    const allData = {};
-    Object.values(STORAGE_KEYS).forEach(k => {
-      const raw = localStorage.getItem(k);
-      if (raw !== null) {
-        try { allData[k] = JSON.parse(raw); } catch(e) {}
-      }
-    });
-    await saveUserData(allData);
-    console.log("✅ Local data cloud pe upload ho gaya!");
-  }
-  
-  hasLoadedFromCloud = true;
 
-  // 3. Real-time listener lagao (dusre device se change aane par)
+  // 2. Real-time listener lagao (dusre device se change aane par)
   listenUserData((newCloudData) => {
     if (!newCloudData) return;
-    if (isSyncing) return; // Agar khud sync kar rahe hain to ignore
-    
+    if (isSyncing) return;
+
     let changed = false;
     isSyncing = true;
-    
     Object.keys(newCloudData).forEach(key => {
       const localRaw = localStorage.getItem(key);
       const cloudStr = JSON.stringify(newCloudData[key]);
@@ -149,13 +129,12 @@ window.addEventListener('user-ready', async () => {
         changed = true;
       }
     });
-    
     isSyncing = false;
-    
+
     if (changed) {
-      console.log('🔄 Dusre device se naya data aaya, page reload...');
-      // ✅ Sirf tab reload karo jab dusre device se aaya ho
-      window.location.reload();
+      console.log('🔄 Dusre device se naya data aaya (reload nahi karenge)');
+      // ✅ RELOAD NAHI karenge! Bas event bhejo
+      window.dispatchEvent(new CustomEvent('data-synced'));
     }
   });
 });

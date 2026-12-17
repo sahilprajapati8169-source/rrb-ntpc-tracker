@@ -5,29 +5,24 @@
 let studyChartInstance = null;
 
 // ---------- INIT ----------
-document.addEventListener('DOMContentLoaded', () => {
-  if (!document.getElementById('statSyllabus')) return; // not on dashboard page
-
-  // Auto-copy yesterday's unfinished tasks
-  checkAndCopyYesterday();
-
+// Jab cloud se naya data aaye, UI refresh karo
+window.addEventListener('data-synced', () => {
+  console.log("🔄 Data synced, UI refresh kar rahe hain...");
+  // Dashboard ke saare render functions dobara call karo
   renderWelcome();
   renderExamCountdown();
   renderStats();
   renderAIPlan();
-  attachPlanEvents();
-  renderWeeklyReport();
-  renderProbability();
   renderRevisionDue();
   renderBreakAnalytics();
   renderStudyChart();
-  initReminders();
-  attachTemplateEvents();
-  renderWeakSubtopics();    // ← YE NAYA
-  renderRecentSessions();      // ← YE NAYA
-  renderTodayTimeline();        // ← YE NAYA
-  renderStudyAnalytics();      // ← YE NAYA
-  renderTopTasks();            // ← YE NAYA
+  renderWeakSubtopics();
+  renderRecentSessions();
+  renderTodayTimeline();
+  renderStudyAnalytics();
+  renderTopTasks();
+  renderWeeklyReport();
+  renderProbability();
 });
 
 // ---------- WELCOME ----------
