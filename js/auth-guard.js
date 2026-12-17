@@ -73,3 +73,9 @@ export function logout() {
     window.location.href = 'login.html';
   });
 }
+
+window.auth = auth;
+window.saveUserData = saveUserData;
+window.loadUserData = loadUserData;
+window.listenUserData = listenUserData;
+window.logout = logout;

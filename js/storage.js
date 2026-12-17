@@ -1,7 +1,6 @@
 /* ============================
    STORAGE.JS — Cloud-First Sync Version
    ============================ */
-import { saveUserData, loadUserData, listenUserData, auth } from './auth-guard.js';
 
 const STORAGE_KEYS = {
   USER: 'rrb_user',
@@ -35,7 +34,7 @@ function triggerCloudSync() {
   if (isSyncing) return; // Cloud se aaya data wapas cloud pe mat bhejo
   if (syncTimeout) clearTimeout(syncTimeout);
   syncTimeout = setTimeout(async () => {
-    if (!auth.currentUser) {
+    if (!window.auth?.currentUser) {
       console.log('⚠️ User not logged in, skipping cloud sync');
       return;
     }
@@ -46,7 +45,7 @@ function triggerCloudSync() {
         try { allData[k] = JSON.parse(raw); } catch(e) {}
       }
     });
-    await saveUserData(allData);
+    await window.saveUserData(allData);
     console.log('✅ Cloud sync done');
   }, 800);
 }
@@ -86,7 +85,7 @@ window.addEventListener('user-ready', async () => {
   console.log("🟢 user-ready: cloud se data load kar rahe hain...");
 
   // 1. Cloud se data load karo
-  const cloudData = await loadUserData();
+  const cloudData = await window.loadUserData();
 
   if (cloudData && Object.keys(cloudData).length > 0) {
     isSyncing = true;
@@ -112,13 +111,13 @@ window.addEventListener('user-ready', async () => {
           try { allData[k] = JSON.parse(raw); } catch(e) {}
         }
       });
-      await saveUserData(allData);
+      await window.saveUserData(allData);
       console.log("✅ Local data cloud pe upload ho gaya!");
     }
   }
 
   // 2. Real-time listener lagao (dusre device se change aane par)
-  listenUserData((newCloudData) => {
+  window.listenUserData((newCloudData) => {
     if (!newCloudData) return;
     if (isSyncing) return;
 
@@ -140,7 +139,7 @@ window.addEventListener('user-ready', async () => {
 // ---------- USER ----------
 function getUser() { return getData(STORAGE_KEYS.USER, null); }
 function saveUser(user) { return saveData(STORAGE_KEYS.USER, user); }
-function isLoggedIn() { return !!auth.currentUser; }
+function isLoggedIn() { return !!window.auth?.currentUser; }
 function logout() { removeData(STORAGE_KEYS.USER); }
 
 // ---------- SETTINGS ----------
