@@ -52,7 +52,7 @@ function renderTopic(topic) {
   renderQuestions(topic);
   renderNotes(topic);
   renderMistakes(topic);
-  renderSubtopics(topic);     // ← Ye naya
+  renderSubtopics(topic);
 }
 
 // ---------- STATS ----------
@@ -258,7 +258,6 @@ function attachEvents() {
 
       topic.status = chip.dataset.status;
 
-      // Auto-set confidence 3 if just completed
       if (topic.status === 'completed' && !topic.confidence) {
         topic.confidence = 3;
       }
@@ -291,18 +290,18 @@ function attachEvents() {
   const genBtn = document.getElementById('generateRevisionsBtn');
   if (genBtn) {
     genBtn.addEventListener('click', async () => {
-  const topic = getTopic(currentTopicId);
-  if (!topic) return;
-  if (topic.revisions && topic.revisions.length > 0) {
-    const ok = await confirmAction('Purani revisions replace ho jayengi. Continue?', 'Regenerate');
-    if (!ok) return;
-  }
-  const studyDate = topic.lastStudied || todayStr();
-  topic.revisions = generateRevisionSchedule(studyDate);
-  saveTopic(topic);
-  renderTopic(topic);
-  showToast('Revision schedule ban gaya! 🔁', 'success');
-});
+      const topic = getTopic(currentTopicId);
+      if (!topic) return;
+      if (topic.revisions && topic.revisions.length > 0) {
+        const ok = await confirmAction('Purani revisions replace ho jayengi. Continue?', 'Regenerate');
+        if (!ok) return;
+      }
+      const studyDate = topic.lastStudied || todayStr();
+      topic.revisions = generateRevisionSchedule(studyDate);
+      saveTopic(topic);
+      renderTopic(topic);
+      showToast('Revision schedule ban gaya! 🔁', 'success');
+    });
   }
 
   // Mark revision done
@@ -414,7 +413,6 @@ function attachEvents() {
       topic.lastStudied = todayStr();
       if (!topic.confidence) topic.confidence = 3;
 
-      // Auto-generate revisions
       if (!topic.revisions || topic.revisions.length === 0) {
         topic.revisions = generateRevisionSchedule(topic.lastStudied);
       }
@@ -426,20 +424,17 @@ function attachEvents() {
     });
   }
 
-    // ---------- Subtopics Section Events ----------
-  // Add Subtopic button
+  // ---------- Subtopics Section Events ----------
   document.getElementById('addSubtopicBtn')?.addEventListener('click', () => {
     document.getElementById('addSubtopicForm').classList.remove('hidden');
     document.getElementById('subtopicNameInput').focus();
   });
 
-  // Cancel
   document.getElementById('cancelSubtopicBtn')?.addEventListener('click', () => {
     document.getElementById('addSubtopicForm').classList.add('hidden');
     document.getElementById('subtopicNameInput').value = '';
   });
 
-  // Save subtopic
   document.getElementById('saveSubtopicBtn')?.addEventListener('click', () => {
     const input = document.getElementById('subtopicNameInput');
     const name = input.value.trim();
@@ -450,7 +445,6 @@ function attachEvents() {
       return;
     }
 
-    // Duplicate check
     const existing = getSubtopics(currentTopicId);
     if (existing.some(s => s.name.toLowerCase() === name.toLowerCase())) {
       showToast('Ye subtopic pehle se hai ❌', 'warning');
@@ -466,20 +460,18 @@ function attachEvents() {
     showToast('Subtopic added ✅', 'success');
   });
 
-  // Enter key support
   document.getElementById('subtopicNameInput')?.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
       document.getElementById('saveSubtopicBtn').click();
     }
   });
 
-    // ---------- Quick Templates (Phase 5) ----------
+  // ---------- Quick Templates (Phase 5) ----------
   document.getElementById('quickTemplatesBtn')?.addEventListener('click', openTemplatesModal);
   document.getElementById('closeTemplatesBtn')?.addEventListener('click', closeTemplatesModal);
   document.getElementById('cancelTemplatesBtn')?.addEventListener('click', closeTemplatesModal);
   document.getElementById('applyTemplateBtn')?.addEventListener('click', applySelectedTemplates);
 
-  // Close on backdrop click
   document.getElementById('templatesModal')?.addEventListener('click', (e) => {
     if (e.target.id === 'templatesModal') closeTemplatesModal();
   });
@@ -516,22 +508,84 @@ function setText(id, text) {
   if (el) el.textContent = text;
 }
 
-// ---------- SUBTOPICS (Phase 1) ----------
+// ---------- FORMAT NOTE TEXT ----------
+function formatNoteText(str) {
+  if (!str) return '';
+  let out = escapeHtml(str);
+  out = out.replace(/__(.+?)__/g, '<u>$1</u>');
+  out = out.replace(/==(.+?)==/g, '<mark class="st-highlight">$1</mark>');
+  out = out.replace(/^•\s?(.+)$/gm, '<span class="st-bullet">•</span> $1');
+  return out;
+}
+
+// ---------- SUBTOPICS (New 2-Column Professional Design) ----------
 function renderSubtopicCard(sub, index) {
   const notes = sub.notes || [];
   const formulas = sub.formulas || [];
+  const formulaCards = sub.formulaCards || [];
   const q = sub.questions || { attempted: 0, correct: 0 };
   const acc = q.attempted > 0 ? percent(q.correct, q.attempted) : 0;
   const accClass = q.attempted === 0 ? '' : (acc >= 75 ? 'success' : acc >= 60 ? 'warning' : 'danger');
 
-  // Mistakes
-  const mistakes = (typeof getSubtopicMistakes === 'function') 
-    ? getSubtopicMistakes(currentTopicId, sub.id) 
-    : [];
-  const mistakeCount = mistakes.length;
+  const rev = sub.revision || { count: 0, lastDate: null, nextDate: null, status: null, history: [] };
 
-  // Revision (Phase 1)
-  const rev = sub.revision || { count: 0, lastDate: null };
+  let nextRevText = 'Not scheduled';
+  if (rev.nextDate) {
+    const days = daysBetween(todayStr(), rev.nextDate);
+    if (rev.nextDate < todayStr()) nextRevText = `🔴 ${daysBetween(rev.nextDate, todayStr())}d overdue`;
+    else if (rev.nextDate === todayStr()) nextRevText = '🟡 Due today';
+    else nextRevText = `🟢 In ${days}d`;
+  }
+
+  const notesHTML = notes.length === 0
+    ? '<p class="subtopic-empty-text">Abhi koi note nahi. Right side se add karo.</p>'
+    : notes.map((n, ni) => {
+        if (typeof n === 'string') {
+          return `
+            <div class="st-note-item">
+              <div class="st-note-text">${formatNoteText(n)}</div>
+              <button type="button" class="st-note-del" data-delete-note="${ni}" title="Delete">✕</button>
+            </div>`;
+        }
+        if (n.type === 'formula') {
+          return `
+            <div class="st-note-formula-box">
+              <div class="st-note-formula-label">📐 FORMULA</div>
+              <div class="st-note-formula-text">${escapeHtml(n.content)}</div>
+              <button type="button" class="st-note-del" data-delete-note="${ni}" title="Delete">✕</button>
+            </div>`;
+        }
+        if (n.type === 'trick') {
+          return `
+            <div class="st-note-trick-box">
+              <div class="st-note-trick-label">💡 TRICK</div>
+              <div class="st-note-trick-text">${escapeHtml(n.content)}</div>
+              <button type="button" class="st-note-del" data-delete-note="${ni}" title="Delete">✕</button>
+            </div>`;
+        }
+        return '';
+      }).join('');
+
+  const formulaCardsHTML = formulaCards.length === 0
+    ? '<p class="subtopic-empty-text">Abhi koi saved formula card nahi.</p>'
+    : formulaCards.map((fc, fi) => `
+        <div class="st-formula-card">
+          <div class="st-formula-card-title">📐 ${escapeHtml(fc.title || 'Formula')}</div>
+          <div class="st-formula-card-content">${escapeHtml(fc.content || '')}</div>
+          <button type="button" class="st-note-del" data-delete-fc="${fi}" title="Delete">✕</button>
+        </div>
+      `).join('');
+
+  const legacyFormulasHTML = formulas.length === 0 ? '' : `
+    <div class="st-legacy-formulas">
+      ${formulas.map((f, fi) => `
+        <div class="st-note-formula-box">
+          <div class="st-note-formula-text">${escapeHtml(f)}</div>
+          <button type="button" class="st-note-del" data-delete-formula="${fi}" title="Delete">✕</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
 
   return `
     <div class="subtopic-card" data-subtopic-id="${sub.id}">
@@ -542,197 +596,130 @@ function renderSubtopicCard(sub, index) {
           <span class="subtopic-name">${escapeHtml(sub.name)}</span>
         </div>
         <div class="subtopic-header-right">
-          ${notes.length > 0 ? `<span class="badge badge-info" title="${notes.length} notes">📝 ${notes.length}</span>` : ''}
-          ${formulas.length > 0 ? `<span class="badge badge-warning" title="${formulas.length} formulas">📐 ${formulas.length}</span>` : ''}
-          ${q.attempted > 0 ? `<span class="badge badge-${accClass}" title="${q.correct}/${q.attempted} correct">📊 ${acc}%</span>` : ''}
-          ${mistakeCount > 0 ? `<span class="badge badge-danger" title="${mistakeCount} mistakes">❌ ${mistakeCount}</span>` : ''}
-          ${rev.count > 0 ? `<span class="badge badge-neutral" title="${rev.count} revisions">🔁 ${rev.count}x</span>` : ''}
-          <button 
-            type="button"
-            class="subtopic-delete" 
-            data-delete-subtopic 
-            title="Delete subtopic"
-          >🗑️</button>
+          ${notes.length > 0 ? `<span class="badge badge-info">📝 ${notes.length}</span>` : ''}
+          ${formulaCards.length > 0 ? `<span class="badge badge-warning">📐 ${formulaCards.length}</span>` : ''}
+          ${q.attempted > 0 ? `<span class="badge badge-${accClass}">📊 ${acc}%</span>` : ''}
+          ${rev.count > 0 ? `<span class="badge badge-neutral">🔁 ${rev.count}x</span>` : ''}
+          <button type="button" class="subtopic-delete" data-delete-subtopic title="Delete subtopic">🗑️</button>
         </div>
       </div>
-      <div class="subtopic-body">
 
-        <!-- Notes Section -->
-        <div class="subtopic-section">
-          <div class="subtopic-section-title">📝 Notes</div>
-          <div class="subtopic-notes-list" data-notes-list>
-            ${notes.length === 0 
-              ? '<p class="text-xs text-muted" style="padding: 8px 0;">Koi note nahi hai</p>'
-              : notes.map((n, ni) => `
-                  <div class="note-item">
-                    <div class="note-item-text">${escapeHtml(n)}</div>
-                    <button 
-                      type="button"
-                      class="note-item-delete" 
-                      data-delete-note="${ni}" 
-                      title="Delete note"
-                    >✕</button>
-                  </div>
-                `).join('')
-            }
+      <div class="subtopic-body st-body">
+        <!-- LEFT: OUTPUT -->
+        <div class="st-col-left">
+          <div class="st-section">
+            <div class="st-section-title">📝 NOTES</div>
+            <div class="st-notes-output">${notesHTML}</div>
           </div>
-          <div class="flex gap-2 mt-2">
-            <input 
-              type="text" 
-              class="form-input form-input-sm" 
-              placeholder="Add note... (Enter dabao)" 
-              data-note-input 
-            />
-            <button 
-              type="button" 
-              class="btn btn-primary btn-sm" 
-              data-add-note
-            >+</button>
-          </div>
-        </div>
 
-        <!-- Formulas Section -->
-        <div class="subtopic-section">
-          <div class="subtopic-section-title">📐 Formulas / Reminders</div>
-          <div class="subtopic-formulas-list" data-formulas-list>
-            ${formulas.length === 0 
-              ? '<p class="text-xs text-muted" style="padding: 8px 0;">Koi formula nahi hai</p>'
-              : formulas.map((f, fi) => `
-                  <div class="formula-item">
-                    <div class="formula-item-text">${escapeHtml(f)}</div>
-                    <button 
-                      type="button"
-                      class="formula-item-delete" 
-                      data-delete-formula="${fi}" 
-                      title="Delete formula"
-                    >✕</button>
-                  </div>
-                `).join('')
-            }
-          </div>
-          <div class="flex gap-2 mt-2">
-            <input 
-              type="text" 
-              class="form-input form-input-sm" 
-              placeholder="Add formula or reminder... (Enter dabao)" 
-              data-formula-input 
-            />
-            <button 
-              type="button" 
-              class="btn btn-primary btn-sm" 
-              data-add-formula
-            >+</button>
-          </div>
-        </div>
-
-        <!-- Questions Section -->
-        <div class="subtopic-section">
-          <div class="subtopic-section-title">📊 Question Practice</div>
-
-          <div class="subtopic-practice-grid">
-            <div class="practice-stat-mini">
-              <div class="practice-stat-mini-value">${q.attempted}</div>
-              <div class="practice-stat-mini-label">Attempted</div>
-            </div>
-            <div class="practice-stat-mini">
-              <div class="practice-stat-mini-value">${q.correct}</div>
-              <div class="practice-stat-mini-label">Correct</div>
-            </div>
-            <div class="practice-stat-mini">
-              <div class="practice-stat-mini-value">${q.attempted > 0 ? acc + '%' : '—'}</div>
-              <div class="practice-stat-mini-label">Accuracy</div>
+          <div class="st-section">
+            <div class="st-section-title">📐 FORMULA VAULT</div>
+            <div class="st-formula-cards-grid">
+              ${formulaCardsHTML}
+              ${legacyFormulasHTML}
             </div>
           </div>
 
-          ${q.attempted > 0 ? `
-            <div class="progress" style="margin-top: 8px;">
-              <div class="progress-bar ${accClass}" style="width: ${acc}%;"></div>
-            </div>
-          ` : ''}
-
-          <div class="flex gap-2 mt-3">
-            <input 
-              type="number" 
-              class="form-input form-input-sm" 
-              placeholder="Attempted" 
-              min="0"
-              value="${q.attempted || ''}"
-              data-input-attempted 
-            />
-            <input 
-              type="number" 
-              class="form-input form-input-sm" 
-              placeholder="Correct" 
-              min="0"
-              value="${q.correct || ''}"
-              data-input-correct 
-            />
-            <button 
-              type="button" 
-              class="btn btn-primary btn-sm" 
-              data-save-questions
-            >Save</button>
-          </div>
-        </div>
-
-        <!-- REVISION Section (Phase 1: Simple) -->
-        <div class="subtopic-section subtopic-revision-section">
-          <div class="subtopic-section-title">🔁 Revision</div>
-
-          <div class="revision-simple-box">
-            <div class="revision-stat-row">
-              <span class="revision-stat-label">Revised:</span>
-              <span class="revision-stat-value">
-                ${rev.count > 0 
-                  ? `${rev.count} ${rev.count === 1 ? 'time' : 'times'}` 
-                  : 'Not yet'}
-              </span>
-            </div>
-            <div class="revision-stat-row">
-              <span class="revision-stat-label">Last:</span>
-              <span class="revision-stat-value">
-                ${rev.lastDate ? formatDate(rev.lastDate) : 'Never'}
-              </span>
-            </div>
-          </div>
-
-          <button 
-            type="button" 
-            class="btn btn-success btn-block mt-3" 
-            data-revise-now
-          >
-            ${rev.count === 0 ? '✅ Mark as Revised' : '✅ Revise Again'}
-          </button>
-
-          <p class="text-xs text-muted text-center mt-2">
-            💡 Status aur history Revision page pe
-          </p>
-        </div>
-
-        <!-- Mistakes Section -->
-        ${mistakeCount > 0 ? `
-          <div class="subtopic-section">
-            <div class="subtopic-section-title">❌ Recent Mistakes (${mistakeCount})</div>
-            ${mistakes.slice(-3).reverse().map(m => `
-              <div class="subtopic-mistake-item">
-                <div class="subtopic-mistake-q">${escapeHtml(m.question || 'Question')}</div>
-                <div class="subtopic-mistake-a">
-                  Your: <strong>${escapeHtml(m.wrongAnswer || '—')}</strong> • 
-                  Correct: <strong>${escapeHtml(m.correctAnswer || '—')}</strong>
-                </div>
+          <div class="st-section">
+            <div class="st-section-title">📊 QUESTION PRACTICE</div>
+            <div class="st-practice-grid">
+              <div class="st-practice-box">
+                <div class="st-practice-val">${q.attempted}</div>
+                <div class="st-practice-lbl">Attempted</div>
               </div>
-            `).join('')}
-            ${mistakeCount > 3 ? `<p class="text-xs text-muted text-center mt-2">+${mistakeCount - 3} aur mistakes</p>` : ''}
+              <div class="st-practice-box">
+                <div class="st-practice-val">${q.correct}</div>
+                <div class="st-practice-lbl">Correct</div>
+              </div>
+              <div class="st-practice-box">
+                <div class="st-practice-val">${q.attempted > 0 ? acc + '%' : '—'}</div>
+                <div class="st-practice-lbl">Accuracy</div>
+              </div>
+            </div>
+            ${q.attempted > 0 ? `
+              <div class="progress" style="margin-top:8px;">
+                <div class="progress-bar ${accClass}" style="width:${acc}%;"></div>
+              </div>` : ''}
           </div>
-        ` : ''}
 
+          <div class="st-section st-revision-modern">
+            <div class="st-section-title">🔁 REVISION</div>
+            <div class="st-rev-grid">
+              <div class="st-rev-item">
+                <div class="st-rev-val">${rev.count > 0 ? rev.count + 'x' : '—'}</div>
+                <div class="st-rev-lbl">Revised</div>
+              </div>
+              <div class="st-rev-item">
+                <div class="st-rev-val">${rev.lastDate ? formatDate(rev.lastDate) : 'Never'}</div>
+                <div class="st-rev-lbl">Last</div>
+              </div>
+              <div class="st-rev-item">
+                <div class="st-rev-val">${nextRevText}</div>
+                <div class="st-rev-lbl">Next</div>
+              </div>
+            </div>
+            <div class="st-rev-status-row">
+              <button type="button" class="st-rev-chip confident ${rev.status === 'confident' ? 'active' : ''}" data-st-rev-status="confident">🟢 Confident</button>
+              <button type="button" class="st-rev-chip doubtful ${rev.status === 'doubtful' ? 'active' : ''}" data-st-rev-status="doubtful">🟡 Doubtful</button>
+              <button type="button" class="st-rev-chip confused ${rev.status === 'confused' ? 'active' : ''}" data-st-rev-status="confused">🔴 Confused</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: INPUT -->
+        <div class="st-col-right">
+          <div class="st-input-card">
+            <div class="st-input-title">✍️ ADD NOTE / FORMULA / TRICK</div>
+            <textarea class="form-input st-textarea" placeholder="Note likho..." data-st-note-input></textarea>
+            <div class="st-inline-tools">
+              <button type="button" class="st-tool-btn" data-st-format="bullet">• Bullet</button>
+              <button type="button" class="st-tool-btn" data-st-format="underline">__Underline__</button>
+              <button type="button" class="st-tool-btn" data-st-format="highlight">==Highlight==</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm btn-block mt-2" data-st-add-note>+ Add to Notes</button>
+          </div>
+
+          <div class="st-input-card">
+            <div class="st-input-title">📐 INSERT FORMULA BOX</div>
+            <input type="text" class="form-input st-input-sm" placeholder="Formula likho..." data-st-formula-inline-input />
+            <button type="button" class="btn btn-warning btn-sm btn-block mt-2" data-st-add-formula-inline>📐 Add Formula to Notes</button>
+          </div>
+
+          <div class="st-input-card">
+            <div class="st-input-title">💡 INSERT TRICK</div>
+            <input type="text" class="form-input st-input-sm" placeholder="Trick / Shortcut likho..." data-st-trick-input />
+            <button type="button" class="btn btn-secondary btn-sm btn-block mt-2" data-st-add-trick>💡 Add Trick to Notes</button>
+          </div>
+
+          <div class="st-input-card">
+            <div class="st-input-title">📐 ADD FORMULA CARD (Vault)</div>
+            <input type="text" class="form-input st-input-sm" placeholder="Title (e.g. Successive %)" data-st-fc-title />
+            <textarea class="form-input st-textarea" style="min-height:60px;" placeholder="Formula / Content..." data-st-fc-content></textarea>
+            <button type="button" class="btn btn-primary btn-sm btn-block mt-2" data-st-add-fc>+ Save Formula Card</button>
+          </div>
+
+          <div class="st-input-card">
+            <div class="st-input-title">📊 UPDATE QUESTIONS</div>
+            <div class="grid grid-2 gap-2">
+              <input type="number" class="form-input st-input-sm" placeholder="Attempted" min="0" value="${q.attempted || ''}" data-input-attempted />
+              <input type="number" class="form-input st-input-sm" placeholder="Correct" min="0" value="${q.correct || ''}" data-input-correct />
+            </div>
+            <button type="button" class="btn btn-primary btn-sm btn-block mt-2" data-save-questions>💾 Save Questions</button>
+          </div>
+
+          <div class="st-input-card">
+            <div class="st-input-title">🔁 REVISION ACTION</div>
+            <button type="button" class="btn btn-success btn-block" data-revise-now>
+              ${rev.count === 0 ? '✅ Mark as Revised' : '✅ Revise Again'}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   `;
 }
-// ---------- SUBTOPIC EVENTS (Fixed) ----------
-// ---------- SUBTOPIC EVENTS (Phase 2) ----------
-// ---------- SUBTOPIC EVENTS (Phase 3) ----------
+
+// ---------- SUBTOPIC EVENTS ----------
 let subtopicEventsAttached = false;
 
 function attachSubtopicEvents() {
@@ -742,24 +729,20 @@ function attachSubtopicEvents() {
   if (subtopicEventsAttached) return;
   subtopicEventsAttached = true;
 
-  // Click handler
   container.addEventListener('click', async (e) => {
     const card = e.target.closest('[data-subtopic-id]');
     if (!card) return;
 
     const subtopicId = card.dataset.subtopicId;
 
-        // ⚡ 0. MARK REVISED (Phase 1)
+    // ⚡ 0. MARK REVISED
     if (e.target.closest('[data-revise-now]')) {
       e.preventDefault();
       e.stopPropagation();
-
       const newRev = markSubtopicRevised(currentTopicId, subtopicId);
-
       const updatedTopic = getTopic(currentTopicId);
       renderSubtopics(updatedTopic);
       reopenSubtopicCard(subtopicId);
-
       if (newRev) {
         showToast(`✅ Revised! Total: ${newRev.count} time${newRev.count > 1 ? 's' : ''}`, 'success');
       }
@@ -770,7 +753,6 @@ function attachSubtopicEvents() {
     if (e.target.closest('[data-delete-subtopic]')) {
       e.preventDefault();
       e.stopPropagation();
-
       const ok = await confirmAction('Subtopic delete karna hai? (Saare notes aur formulas bhi delete ho jayenge)', 'Delete Subtopic');
       if (ok) {
         deleteSubtopic(currentTopicId, subtopicId);
@@ -781,93 +763,153 @@ function attachSubtopicEvents() {
       return;
     }
 
-    // ⚡ 2. DELETE NOTE
+    // ⚡ 2. DELETE NOTE (covers both old & new data-delete-note)
     const delNoteBtn = e.target.closest('[data-delete-note]');
     if (delNoteBtn) {
       e.preventDefault();
       e.stopPropagation();
-
       const idx = parseInt(delNoteBtn.dataset.deleteNote);
-      deleteSubtopicNote(currentTopicId, subtopicId, idx);
-      
-      const updatedTopic = getTopic(currentTopicId);
-      renderSubtopics(updatedTopic);
-      
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub || !sub.notes) return;
+      sub.notes.splice(idx, 1);
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
       reopenSubtopicCard(subtopicId);
       showToast('Note deleted', 'info');
       return;
     }
 
-    // ⚡ 3. ADD NOTE
-    if (e.target.closest('[data-add-note]')) {
+    // ⚡ 3. ADD NOTE — New Input (data-st-note-input / data-st-add-note)
+    if (e.target.closest('[data-st-add-note]')) {
       e.preventDefault();
       e.stopPropagation();
-
-      const input = card.querySelector('[data-note-input]');
-      const note = input.value.trim();
-
-      if (!note) {
-        showToast('Note khaali hai ❌', 'warning');
-        input.focus();
-        return;
-      }
-
-      addSubtopicNote(currentTopicId, subtopicId, note);
-      
-      const updatedTopic = getTopic(currentTopicId);
-      renderSubtopics(updatedTopic);
-      
-      reopenSubtopicCard(subtopicId, '[data-note-input]');
+      const input = card.querySelector('[data-st-note-input]');
+      const text = input.value.trim();
+      if (!text) { showToast('Note khaali hai ❌', 'warning'); input.focus(); return; }
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub) return;
+      if (!sub.notes) sub.notes = [];
+      sub.notes.push(text);
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId, '[data-st-note-input]');
       showToast('Note added 📝', 'success');
       return;
     }
 
-    // ⚡ 4. DELETE FORMULA
+    // ⚡ 4. FORMAT TOOL BUTTONS
+    if (e.target.closest('[data-st-format]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const btn = e.target.closest('[data-st-format]');
+      const input = card.querySelector('[data-st-note-input]');
+      const type = btn.dataset.stFormat;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const val = input.value;
+      let insert = '';
+      if (type === 'bullet') insert = '• ';
+      else if (type === 'underline') insert = `__${val.slice(start, end) || 'text'}__`;
+      else if (type === 'highlight') insert = `==${val.slice(start, end) || 'text'}==`;
+      input.value = val.slice(0, start) + insert + val.slice(end);
+      input.focus();
+      return;
+    }
+
+    // ⚡ 5. ADD INLINE FORMULA BOX
+    if (e.target.closest('[data-st-add-formula-inline]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const input = card.querySelector('[data-st-formula-inline-input]');
+      const content = input.value.trim();
+      if (!content) { showToast('Formula khaali hai ❌', 'warning'); input.focus(); return; }
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub) return;
+      if (!sub.notes) sub.notes = [];
+      sub.notes.push({ type: 'formula', content });
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId);
+      showToast('Formula box added 📐', 'success');
+      return;
+    }
+
+    // ⚡ 6. ADD TRICK
+    if (e.target.closest('[data-st-add-trick]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const input = card.querySelector('[data-st-trick-input]');
+      const content = input.value.trim();
+      if (!content) { showToast('Trick khaali hai ❌', 'warning'); input.focus(); return; }
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub) return;
+      if (!sub.notes) sub.notes = [];
+      sub.notes.push({ type: 'trick', content });
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId);
+      showToast('Trick added 💡', 'success');
+      return;
+    }
+
+    // ⚡ 7. ADD FORMULA CARD (Vault)
+    if (e.target.closest('[data-st-add-fc]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const titleEl = card.querySelector('[data-st-fc-title]');
+      const contentEl = card.querySelector('[data-st-fc-content]');
+      const title = titleEl.value.trim();
+      const content = contentEl.value.trim();
+      if (!title || !content) { showToast('Title aur content zaroori hai ❌', 'warning'); return; }
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub) return;
+      if (!sub.formulaCards) sub.formulaCards = [];
+      sub.formulaCards.push({ id: generateId('fc'), title, content });
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId);
+      showToast('Formula card saved 📐', 'success');
+      return;
+    }
+
+    // ⚡ 8. DELETE FORMULA CARD
+    if (e.target.closest('[data-delete-fc]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = parseInt(e.target.closest('[data-delete-fc]').dataset.deleteFc);
+      const topic = getTopic(currentTopicId);
+      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+      if (!sub || !sub.formulaCards) return;
+      sub.formulaCards.splice(idx, 1);
+      saveTopic(topic);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId);
+      showToast('Formula card deleted', 'info');
+      return;
+    }
+
+    // ⚡ 9. DELETE LEGACY FORMULA
     const delFormulaBtn = e.target.closest('[data-delete-formula]');
     if (delFormulaBtn) {
       e.preventDefault();
       e.stopPropagation();
-
       const idx = parseInt(delFormulaBtn.dataset.deleteFormula);
       deleteSubtopicFormula(currentTopicId, subtopicId, idx);
-      
-      const updatedTopic = getTopic(currentTopicId);
-      renderSubtopics(updatedTopic);
-      
+      renderSubtopics(getTopic(currentTopicId));
       reopenSubtopicCard(subtopicId);
       showToast('Formula deleted', 'info');
       return;
     }
 
-    // ⚡ 5. ADD FORMULA
-    if (e.target.closest('[data-add-formula]')) {
-      e.preventDefault();
-      e.stopPropagation();
-
-      const input = card.querySelector('[data-formula-input]');
-      const formula = input.value.trim();
-
-      if (!formula) {
-        showToast('Formula khaali hai ❌', 'warning');
-        input.focus();
-        return;
-      }
-
-      addSubtopicFormula(currentTopicId, subtopicId, formula);
-      
-      const updatedTopic = getTopic(currentTopicId);
-      renderSubtopics(updatedTopic);
-      
-      reopenSubtopicCard(subtopicId, '[data-formula-input]');
-      showToast('Formula added 📐', 'success');
-      return;
-    }
-
-        // ⚡ 6. SAVE QUESTIONS
+    // ⚡ 10. SAVE QUESTIONS
     if (e.target.closest('[data-save-questions]')) {
       e.preventDefault();
       e.stopPropagation();
-
       const inputA = card.querySelector('[data-input-attempted]');
       const inputC = card.querySelector('[data-input-correct]');
       const attempted = parseInt(inputA.value) || 0;
@@ -877,52 +919,58 @@ function attachSubtopicEvents() {
         showToast('Negative values nahi ❌', 'danger');
         return;
       }
-
       if (correct > attempted) {
         showToast('Correct > Attempted nahi ho sakta ❌', 'danger');
         return;
       }
 
-      // Update subtopic
       updateSubtopicQuestions(currentTopicId, subtopicId, attempted, correct);
-
-      // Auto-sum to topic
       updateTopicQuestionsFromSubtopics(currentTopicId);
 
-      // Re-render
       const updatedTopic = getTopic(currentTopicId);
       renderTopic(updatedTopic);
-      
       reopenSubtopicCard(subtopicId);
       showToast('Questions saved 📊', 'success');
       return;
     }
 
-    // 6. TOGGLE ACCORDION
+    // ⚡ 11. REVISION STATUS CHIPS
+    if (e.target.closest('[data-st-rev-status]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const status = e.target.closest('[data-st-rev-status]').dataset.stRevStatus;
+      updateSubtopicRevisionStatus(currentTopicId, subtopicId, status);
+      renderSubtopics(getTopic(currentTopicId));
+      reopenSubtopicCard(subtopicId);
+      showToast(`Status: ${status}`, 'success');
+      return;
+    }
+
+    // 12. TOGGLE ACCORDION
     if (e.target.closest('[data-toggle-subtopic]')) {
       card.classList.toggle('open');
       return;
     }
   });
 
-  // Enter key support for note input
+  // Enter key support
   container.addEventListener('keypress', (e) => {
     if (e.key !== 'Enter') return;
-
     const input = e.target;
+    const card = input.closest('[data-subtopic-id]');
+    if (!card) return;
 
-    if (input.matches('[data-note-input]')) {
+    if (input.matches('[data-st-note-input]')) {
       e.preventDefault();
-      const card = input.closest('[data-subtopic-id]');
-      card?.querySelector('[data-add-note]')?.click();
-      return;
+      card.querySelector('[data-st-add-note]')?.click();
     }
-
-    if (input.matches('[data-formula-input]')) {
+    if (input.matches('[data-st-formula-inline-input]')) {
       e.preventDefault();
-      const card = input.closest('[data-subtopic-id]');
-      card?.querySelector('[data-add-formula]')?.click();
-      return;
+      card.querySelector('[data-st-add-formula-inline]')?.click();
+    }
+    if (input.matches('[data-st-trick-input]')) {
+      e.preventDefault();
+      card.querySelector('[data-st-add-trick]')?.click();
     }
   });
 }
@@ -947,7 +995,6 @@ function renderSubtopics(topic) {
 
   const subtopics = topic.subtopics || [];
 
-  // Update subtitle with count
   if (subtext) {
     subtext.textContent = subtopics.length === 0 
       ? 'Chapter ke chhote parts track karo'
@@ -970,21 +1017,17 @@ function renderSubtopics(topic) {
   attachSubtopicEvents();
 }
 
-// ---------- QUICK TEMPLATES (Phase 5) ----------
+// ---------- QUICK TEMPLATES ----------
 let selectedTemplates = [];
 
 function openTemplatesModal() {
   const modal = document.getElementById('templatesModal');
   if (!modal) return;
 
-  // Get topic
   const topic = getTopic(currentTopicId);
   if (!topic) return;
 
-  // Get templates for this topic's subject
   const templates = getTemplatesBySubject(topic.subject);
-
-  // Find template matching this specific topic
   const exactTemplate = getTemplateForTopic(currentTopicId);
 
   const container = document.getElementById('templatesList');
@@ -999,14 +1042,9 @@ function openTemplatesModal() {
       </div>
     `;
   } else {
-    // Show exact template first, then others
     const allTemplates = [];
-    if (exactTemplate) {
-      allTemplates.push({ topicId: currentTopicId, ...exactTemplate, isExact: true });
-    }
-    templates.forEach(t => {
-      if (t.topicId !== currentTopicId) allTemplates.push(t);
-    });
+    if (exactTemplate) allTemplates.push({ topicId: currentTopicId, ...exactTemplate, isExact: true });
+    templates.forEach(t => { if (t.topicId !== currentTopicId) allTemplates.push(t); });
 
     container.innerHTML = allTemplates.map(t => `
       <div class="template-option" data-template-id="${t.topicId}">
@@ -1021,7 +1059,6 @@ function openTemplatesModal() {
 
   selectedTemplates = [];
 
-  // Add click handlers
   container.querySelectorAll('.template-option').forEach(opt => {
     opt.addEventListener('click', () => {
       const id = opt.dataset.templateId;
@@ -1050,18 +1087,14 @@ function applySelectedTemplates() {
   }
 
   let totalAdded = 0;
-
   selectedTemplates.forEach(topicId => {
     const template = getTemplateForTopic(topicId);
     if (!template) return;
-
-    const added = applyTemplateToTopic(currentTopicId, template);
-    totalAdded += added;
+    totalAdded += applyTemplateToTopic(currentTopicId, template);
   });
 
   closeTemplatesModal();
 
-  // Re-render
   const topic = getTopic(currentTopicId);
   renderTopic(topic);
 
