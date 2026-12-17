@@ -3,6 +3,11 @@
    ============================ */
 
 // ---------- PAGE PROTECTION ----------
+
+// layout.js ke top par
+import './auth-guard.js';
+
+
 (function checkAuth() {
   const currentPage = window.location.pathname.split('/').pop() || 'index.html';
   const publicPages = ['index.html', ''];

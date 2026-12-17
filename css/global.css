@@ -162,3 +162,43 @@ ul, ol {
   background-color: var(--primary-light);
   color: var(--primary-dark);
 }
+
+
+.login-container {
+  max-width: 380px;
+  margin: 100px auto;
+  padding: 30px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  border: 1px solid #E5E7EB;
+}
+.login-container h2 {
+  text-align: center;
+  margin-bottom: 20px;
+  color: #111827;
+}
+.login-container input {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 15px;
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.login-container button {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#message {
+  color: #EF4444;
+  text-align: center;
+  font-size: 14px;
+  margin-top: 10px;
+}

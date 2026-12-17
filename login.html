@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - RRB NTPC Tracker</title>
+  
+  <!-- 🔗 YAHAN TUMHARI CSS FILE KA PATH DAALO -->
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+
+  <div class="login-container">
+    <h2>🎯 RRB NTPC Tracker</h2>
+    <input type="email" id="email" placeholder="Email Address" required>
+    <input type="password" id="password" placeholder="Password (min 6 chars)" required>
+    <button id="login-btn" class="btn-primary">Login</button>
+    <button id="signup-btn" class="btn-secondary">Create New Account</button>
+    <p id="message"></p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    // 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO
+    const firebaseConfig = {
+  apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
+  authDomain: "rrb-ntpc-tracker.firebaseapp.com",
+  projectId: "rrb-ntpc-tracker",
+  storageBucket: "rrb-ntpc-tracker.firebasestorage.app",
+  messagingSenderId: "487202422269",
+  appId: "1:487202422269:web:af09fac7a334d156fc2d94"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const msg = document.getElementById('message');
+
+    document.getElementById('login-btn').addEventListener('click', async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      msg.textContent = "Logging in...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        window.location.href = 'index.html';
+      } catch (error) {
+        msg.textContent = "Error: " + error.message;
+      }
+    });
+
+    document.getElementById('signup-btn').addEventListener('click', async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      msg.textContent = "Creating account...";
+      try {
+        await createUserWithEmailAndPassword(auth, email, password);
+        window.location.href = 'index.html';
+      } catch (error) {
+        msg.textContent = "Error: " + error.message;
+      }
+    });
+  </script>
+</body>
+</html>
