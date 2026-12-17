@@ -2,47 +2,54 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO (Bilkul same jo login.html mein hai)
+// 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO
 const firebaseConfig = {
-  apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
-  authDomain: "rrb-ntpc-tracker.firebaseapp.com",
-  projectId: "rrb-ntpc-tracker",
-  storageBucket: "rrb-ntpc-tracker.firebasestorage.app",
-  messagingSenderId: "487202422269",
-  appId: "1:487202422269:web:af09fac7a334d156fc2d94"
+  apiKey: "YAHAN_PASTE_KARO",
+  authDomain: "YAHAN_PASTE_KARO",
+  projectId: "YAHAN_PASTE_KARO",
+  storageBucket: "YAHAN_PASTE_KARO",
+  messagingSenderId: "YAHAN_PASTE_KARO",
+  appId: "YAHAN_PASTE_KARO"
 };
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// Har page par automatic login check
+// ✅ FIX: Pehle wait karo jab tak Firebase auth state check na kar le
+let authChecked = false;
+
 onAuthStateChanged(auth, (user) => {
-  if (!user) {
-    console.log("❌ User login nahi hai, login.html par bhej rahe hain");
-    window.location.href = 'login.html';
-  } else {
+  authChecked = true;
+  
+  if (user) {
+    // User login hai
     console.log("✅ User Logged In:", user.email, "UID:", user.uid);
     window.dispatchEvent(new CustomEvent('user-ready', { detail: user }));
+  } else {
+    // User login nahi hai — tabhi redirect karo
+    console.log("❌ User login nahi hai, login.html par bhej rahe hain");
+    // Agar pehle se login.html par hain to redirect mat karo
+    if (!window.location.pathname.includes('login.html')) {
+      window.location.href = 'login.html';
+    }
   }
 });
 
-// 🔥 Data Save to Firestore
 export async function saveUserData(data) {
   const user = auth.currentUser;
   if (!user) {
-    console.error("❌ saveUserData: User login nahi hai (auth.currentUser null)");
+    console.error("❌ saveUserData: User login nahi hai");
     return;
   }
   try {
     await setDoc(doc(db, "users", user.uid), data, { merge: true });
-    console.log("✅ Cloud sync success! Data Firestore mein save ho gaya.");
+    console.log("✅ Cloud sync success!");
   } catch (e) {
     console.error("❌ Cloud sync FAILED:", e.code, e.message);
   }
 }
 
-// 🔥 Data Load from Firestore (ek baar)
 export async function loadUserData() {
   const user = auth.currentUser;
   if (!user) return null;
@@ -55,7 +62,6 @@ export async function loadUserData() {
   }
 }
 
-// 🔥 Real-time Sync (dusre device par turant update)
 export function listenUserData(callback) {
   const user = auth.currentUser;
   if (!user) return;
@@ -66,7 +72,6 @@ export function listenUserData(callback) {
   });
 }
 
-// Logout
 export function logout() {
   signOut(auth).then(() => {
     window.location.href = 'login.html';

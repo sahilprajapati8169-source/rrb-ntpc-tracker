@@ -4,8 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login - RRB NTPC Tracker</title>
-  
-  <!-- 🔗 YAHAN TUMHARI CSS FILE KA PATH DAALO -->
   <link rel="stylesheet" href="css/global.css">
   <link rel="stylesheet" href="css/components.css">
 </head>
@@ -22,9 +20,9 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-    // 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO
+    // 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO (Wahi jo auth-guard.js mein hai)
     const firebaseConfig = {
   apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
   authDomain: "rrb-ntpc-tracker.firebaseapp.com",
@@ -38,27 +36,41 @@
     const auth = getAuth(app);
     const msg = document.getElementById('message');
 
+    // ✅ FIX 1: Agar user pehle se login hai, to seedha dashboard par bhejo
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        console.log("Already logged in, dashboard par ja rahe hain...");
+        window.location.href = 'index.html';
+      }
+    });
+
+    // Login button
     document.getElementById('login-btn').addEventListener('click', async () => {
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
       msg.textContent = "Logging in...";
       try {
         await signInWithEmailAndPassword(auth, email, password);
-        window.location.href = 'index.html';
+        console.log("Login successful!");
+        // Redirect yahan nahi karenge, onAuthStateChanged khud kar dega
       } catch (error) {
         msg.textContent = "Error: " + error.message;
+        console.error("Login error:", error);
       }
     });
 
+    // Sign Up button
     document.getElementById('signup-btn').addEventListener('click', async () => {
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
       msg.textContent = "Creating account...";
       try {
         await createUserWithEmailAndPassword(auth, email, password);
-        window.location.href = 'index.html';
+        console.log("Signup successful!");
+        // Redirect yahan nahi karenge, onAuthStateChanged khud kar dega
       } catch (error) {
         msg.textContent = "Error: " + error.message;
+        console.error("Signup error:", error);
       }
     });
   </script>
