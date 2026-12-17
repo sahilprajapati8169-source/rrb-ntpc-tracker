@@ -176,14 +176,24 @@
   </div>
 
   <!-- Day Detail Modal -->
-  <div class="summary-modal" id="dayModal">
-    <div class="summary-box">
-      <div class="summary-header">
-        <div class="summary-header-icon">📅</div>
-        <h2 id="modalDate">—</h2>
-        <p id="modalSubtext">—</p>
-      </div>
+  <!-- Day Detail Modal (3 Tabs) -->
+<div class="summary-modal" id="dayModal">
+  <div class="summary-box" style="max-width: 640px;">
+    <div class="summary-header">
+      <div class="summary-header-icon">📅</div>
+      <h2 id="modalDate">—</h2>
+      <p id="modalSubtext">—</p>
+    </div>
 
+    <!-- Tabs -->
+    <div class="cal-modal-tabs" id="calModalTabs">
+      <button class="cal-modal-tab active" data-tab="sessions">📊 Sessions</button>
+      <button class="cal-modal-tab" data-tab="tasks">📅 Planned Tasks</button>
+      <button class="cal-modal-tab" data-tab="note">📝 Day Note</button>
+    </div>
+
+    <!-- TAB 1: Sessions -->
+    <div class="cal-tab-content" id="tabSessions">
       <div class="calendar-detail-stats">
         <div class="calendar-detail-stat">
           <div class="calendar-detail-value" id="modalStudy">0h 0m</div>
@@ -198,17 +208,87 @@
           <div class="calendar-detail-label">Sessions</div>
         </div>
       </div>
-
       <div class="summary-section">
         <div class="summary-section-title">Sessions</div>
         <div id="modalSessionsList"></div>
       </div>
+    </div>
 
-      <div class="summary-actions">
-        <button class="btn btn-secondary" id="closeDayModal">Close</button>
+    <!-- TAB 2: Planned Tasks -->
+    <div class="cal-tab-content hidden" id="tabTasks">
+      <div class="cal-task-toolbar">
+        <div class="cal-task-stats" id="calTaskStats">0 tasks planned</div>
+        <button class="btn btn-primary btn-sm" id="calAddTaskBtn">+ Add Task</button>
+      </div>
+
+      <!-- Add Task Form (hidden by default) -->
+      <div class="cal-task-form hidden" id="calTaskForm">
+        <div class="form-group">
+          <label class="form-label">Task Name</label>
+          <input type="text" class="form-input" id="calTaskName" placeholder="e.g. Percentage Revision" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <div class="cal-type-chips" id="calTypeChips">
+            <button type="button" class="cal-type-chip active" data-type="study">📖 Study</button>
+            <button type="button" class="cal-type-chip" data-type="revision">🔁 Revision</button>
+            <button type="button" class="cal-type-chip" data-type="practice">📝 Practice</button>
+            <button type="button" class="cal-type-chip" data-type="custom">🎯 Custom</button>
+          </div>
+        </div>
+
+        <div class="grid grid-2 gap-3">
+          <div class="form-group">
+            <label class="form-label">Target Time (min)</label>
+            <input type="number" class="form-input" id="calTaskDuration" placeholder="45" min="5" max="300" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Time Block</label>
+            <select class="form-select" id="calTaskTimeBlock">
+              <option value="anytime">🕐 Anytime</option>
+              <option value="morning">🌅 Morning (6-12)</option>
+              <option value="afternoon">☀️ Afternoon (12-5)</option>
+              <option value="evening">🌆 Evening (5-9)</option>
+              <option value="night">🌙 Night (9-6)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Link to Topic (optional)</label>
+          <select class="form-select" id="calTaskTopicSelect">
+            <option value="">🔗 None</option>
+          </select>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-primary btn-sm" id="calSaveTaskBtn">💾 Save Task</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="calCancelTaskBtn">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Task List -->
+      <div id="modalTaskList" class="cal-task-list"></div>
+    </div>
+
+    <!-- TAB 3: Day Note -->
+    <div class="cal-tab-content hidden" id="tabNote">
+      <div class="form-group">
+        <label class="form-label">📝 Aaj kya khas hua?</label>
+        <textarea class="form-input" id="calDayNoteInput" rows="6" placeholder="Aaj ka din kaisa tha? Koi important baat, achievement, ya reminder likho..."></textarea>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm" id="calSaveNoteBtn">💾 Save Note</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="calClearNoteBtn">Clear</button>
       </div>
     </div>
+
+    <div class="summary-actions">
+      <button class="btn btn-secondary" id="closeDayModal">Close</button>
+    </div>
   </div>
+</div>
 
     <script src="js/loading.js"></script>
   <script src="js/utils.js"></script>

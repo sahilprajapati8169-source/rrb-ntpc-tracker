@@ -15,7 +15,8 @@ const STORAGE_KEYS = {
   ACHIEVEMENTS: 'rrb_achievements',
   EXAM_DATE: 'rrb_exam_date',
   DAILY_PLANS: 'rrb_daily_plans',
-  PLAN_TEMPLATES: 'rrb_plan_templates'
+  PLAN_TEMPLATES: 'rrb_plan_templates',
+  DAY_NOTES: 'rrb_day_notes'
 };
 
 // ---------- HELPER FUNCTIONS ----------
@@ -411,6 +412,68 @@ function copyUnfinishedFromYesterday() {
   saveData(STORAGE_KEYS.DAILY_PLANS, plans);
   return unfinished.length;
 }
+// ---------- DATE-WISE PLAN HELPERS (Calendar Integration) ----------
+function getPlanForDate(dateStr) {
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
+  return plans[dateStr] || { tasks: [], date: dateStr };
+}
+
+function savePlanForDate(dateStr, planData) {
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
+  plans[dateStr] = { ...planData, date: dateStr };
+  return saveData(STORAGE_KEYS.DAILY_PLANS, plans);
+}
+
+function addPlanTaskForDate(dateStr, task) {
+  const plan = getPlanForDate(dateStr);
+  if (!task.id) task.id = generateId('task');
+  task.done = false;
+  task.createdAt = new Date().toISOString();
+  plan.tasks.push(task);
+  return savePlanForDate(dateStr, plan);
+}
+
+function updatePlanTaskForDate(dateStr, taskId, updates) {
+  const plan = getPlanForDate(dateStr);
+  const idx = plan.tasks.findIndex(t => t.id === taskId);
+  if (idx >= 0) {
+    plan.tasks[idx] = { ...plan.tasks[idx], ...updates };
+    return savePlanForDate(dateStr, plan);
+  }
+  return false;
+}
+
+function deletePlanTaskForDate(dateStr, taskId) {
+  const plan = getPlanForDate(dateStr);
+  plan.tasks = plan.tasks.filter(t => t.id !== taskId);
+  return savePlanForDate(dateStr, plan);
+}
+
+// ---------- DAY NOTES (Calendar) ----------
+function getDayNote(dateStr) {
+  const notes = getData('rrb_day_notes', {});
+  return notes[dateStr] || '';
+}
+
+function saveDayNote(dateStr, text) {
+  const notes = getData('rrb_day_notes', {});
+  if (text && text.trim()) {
+    notes[dateStr] = text.trim();
+  } else {
+    delete notes[dateStr];
+  }
+  return saveData('rrb_day_notes', notes);
+}
+
+function hasDayNote(dateStr) {
+  const notes = getData('rrb_day_notes', {});
+  return !!(notes[dateStr] && notes[dateStr].trim());
+}
+
+function getAllDayNotes() {
+  return getData('rrb_day_notes', {});
+}
+
 function getPlanHistory(days = 7) {
   const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   const history = [];
@@ -884,3 +947,12 @@ window.daysBetween = daysBetween;
 window.generateId = generateId;
 window.percent = percent;
 window.sum = sum;
+window.getPlanForDate = getPlanForDate;
+window.savePlanForDate = savePlanForDate;
+window.addPlanTaskForDate = addPlanTaskForDate;
+window.updatePlanTaskForDate = updatePlanTaskForDate;
+window.deletePlanTaskForDate = deletePlanTaskForDate;
+window.getDayNote = getDayNote;
+window.saveDayNote = saveDayNote;
+window.hasDayNote = hasDayNote;
+window.getAllDayNotes = getAllDayNotes;
