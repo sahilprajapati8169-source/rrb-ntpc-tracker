@@ -1,25 +1,40 @@
 /* ============================
-   STORAGE.JS — Firestore Cloud Sync Version
+   STORAGE.JS — Cloud-First Sync Version
    ============================ */
-import { saveUserData, listenUserData, auth } from './auth-guard.js';
+import { saveUserData, loadUserData, listenUserData, auth } from './auth-guard.js';
 
-// ---------- CONSTANTS ----------
 const STORAGE_KEYS = {
-  USER:      'rrb_user',
-  TOPICS:    'rrb_topics',
-  SESSIONS:  'rrb_sessions',
-  MISTAKES:  'rrb_mistakes',
-  MOCKS:     'rrb_mocks',
-  STREAK:    'rrb_streak',
-  SETTINGS:  'rrb_settings',
-  INIT:      'rrb_initialized'
+  USER: 'rrb_user',
+  TOPICS: 'rrb_topics',
+  SESSIONS: 'rrb_sessions',
+  MISTAKES: 'rrb_mistakes',
+  MOCKS: 'rrb_mocks',
+  STREAK: 'rrb_streak',
+  SETTINGS: 'rrb_settings',
+  INIT: 'rrb_initialized',
+  FLASHCARDS: 'rrb_flashcards',
+  ACHIEVEMENTS: 'rrb_achievements',
+  EXAM_DATE: 'rrb_exam_date',
+  DAILY_PLANS: 'rrb_daily_plans',
+  PLAN_TEMPLATES: 'rrb_plan_templates'
 };
+
+// ---------- HELPER FUNCTIONS ----------
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function addDays(dateStr, days) { const d = new Date(dateStr); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; }
+function daysBetween(a, b) { const d1 = new Date(a), d2 = new Date(b); return Math.round((d2 - d1) / (1000 * 60 * 60 * 24)); }
+function generateId(prefix = 'id') { return `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`; }
+function percent(part, total) { if (!total) return 0; return Math.round((part / total) * 100); }
+function sum(arr, key) { return arr.reduce((a, b) => a + (b[key] || 0), 0); }
 
 // ---------- CLOUD SYNC ----------
 let syncTimeout = null;
+let isSyncing = false;
+
 function triggerCloudSync() {
+  if (isSyncing) return; // Cloud se aaya data wapas cloud pe mat bhejo
   if (syncTimeout) clearTimeout(syncTimeout);
-  syncTimeout = setTimeout(() => {
+  syncTimeout = setTimeout(async () => {
     if (!auth.currentUser) {
       console.log('⚠️ User not logged in, skipping cloud sync');
       return;
@@ -31,13 +46,8 @@ function triggerCloudSync() {
         try { allData[k] = JSON.parse(raw); } catch(e) {}
       }
     });
-    ['rrb_flashcards', 'rrb_achievements', 'rrb_exam_date', 'rrb_daily_plans', 'rrb_plan_templates'].forEach(k => {
-      const raw = localStorage.getItem(k);
-      if (raw !== null) {
-        try { allData[k] = JSON.parse(raw); } catch(e) {}
-      }
-    });
-    saveUserData(allData);
+    await saveUserData(allData);
+    console.log('✅ Cloud sync done');
   }, 800);
 }
 
@@ -47,10 +57,7 @@ function saveData(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
     triggerCloudSync();
     return true;
-  } catch (e) {
-    console.error('Save error:', e);
-    return false;
-  }
+  } catch (e) { console.error('Save error:', e); return false; }
 }
 
 function getData(key, fallback = null) {
@@ -58,10 +65,7 @@ function getData(key, fallback = null) {
     const raw = localStorage.getItem(key);
     if (raw === null) return fallback;
     return JSON.parse(raw);
-  } catch (e) {
-    console.error('Get error:', e);
-    return fallback;
-  }
+  } catch (e) { console.error('Get error:', e); return fallback; }
 }
 
 function removeData(key) {
@@ -74,49 +78,67 @@ function clearAllData() {
   triggerCloudSync();
 }
 
-// ---------- CLOUD SYNC LISTENER ----------
+// ---------- CLOUD SYNC LISTENER (NEW DEVICE PAR DATA LAANE KE LIYE) ----------
 window.addEventListener('user-ready', async () => {
-  listenUserData((cloudData) => {
-    if (!cloudData) return;
-    let changed = false;
+  console.log("🟢 user-ready event mila, cloud se data load kar rahe hain...");
+  
+  // 1. Pehle ek baar cloud se data load karo
+  const cloudData = await loadUserData();
+  
+  if (cloudData && Object.keys(cloudData).length > 0) {
+    isSyncing = true; // Flag set karo taaki wapas cloud pe na bheje
+    console.log("📥 Cloud se data mila, localStorage mein daal rahe hain...");
+    
     Object.keys(cloudData).forEach(key => {
+      localStorage.setItem(key, JSON.stringify(cloudData[key]));
+    });
+    
+    isSyncing = false;
+    
+    // Page reload karo taaki naya data dikhe
+    console.log("🔄 Page reload ho raha hai naya data dikhane ke liye...");
+    setTimeout(() => window.location.reload(), 500);
+    return;
+  }
+  
+  // 2. Agar cloud empty hai, to local data cloud pe upload karo (migration)
+  const localTopics = localStorage.getItem(STORAGE_KEYS.TOPICS);
+  if (localTopics && JSON.parse(localTopics).length > 0) {
+    console.log("⚠️ Cloud empty hai, local data upload kar rahe hain...");
+    const allData = {};
+    Object.values(STORAGE_KEYS).forEach(k => {
+      const raw = localStorage.getItem(k);
+      if (raw !== null) {
+        try { allData[k] = JSON.parse(raw); } catch(e) {}
+      }
+    });
+    await saveUserData(allData);
+    console.log("✅ Local data cloud pe upload ho gaya!");
+  }
+  
+  // 3. Real-time listener lagao (dusre device se change aane par)
+  listenUserData((newCloudData) => {
+    if (!newCloudData) return;
+    isSyncing = true;
+    let changed = false;
+    
+    Object.keys(newCloudData).forEach(key => {
       const localRaw = localStorage.getItem(key);
-      const cloudStr = JSON.stringify(cloudData[key]);
+      const cloudStr = JSON.stringify(newCloudData[key]);
       if (localRaw !== cloudStr) {
         localStorage.setItem(key, cloudStr);
         changed = true;
       }
     });
+    
+    isSyncing = false;
+    
     if (changed) {
-      console.log('🔄 Cloud se naya data aaya');
-      window.location.reload(); // ✅ Ye line add karo
+      console.log('🔄 Cloud se naya data aaya, page reload...');
+      window.location.reload();
     }
   });
 });
-
-// ---------- HELPERS (taaki utils.js na ho tab bhi chale) ----------
-function todayStr() {
-  return new Date().toISOString().split('T')[0];
-}
-function addDays(dateStr, days) {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-}
-function daysBetween(a, b) {
-  const d1 = new Date(a), d2 = new Date(b);
-  return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
-}
-function generateId(prefix = 'id') {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-}
-function percent(part, total) {
-  if (!total) return 0;
-  return Math.round((part / total) * 100);
-}
-function sum(arr, key) {
-  return arr.reduce((a, b) => a + (b[key] || 0), 0);
-}
 
 // ---------- USER ----------
 function getUser() { return getData(STORAGE_KEYS.USER, null); }
@@ -262,25 +284,25 @@ function initStorage() {
 initStorage();
 
 // ---------- FLASHCARDS ----------
-function getFlashcards() { return getData('rrb_flashcards', []); }
+function getFlashcards() { return getData(STORAGE_KEYS.FLASHCARDS, []); }
 function saveFlashcard(card) {
   const cards = getFlashcards();
   if (!card.id) card.id = generateId('fc');
   cards.push(card);
-  return saveData('rrb_flashcards', cards);
+  return saveData(STORAGE_KEYS.FLASHCARDS, cards);
 }
 function updateFlashcard(id, updates) {
   const cards = getFlashcards();
   const idx = cards.findIndex(c => c.id === id);
   if (idx >= 0) {
     cards[idx] = { ...cards[idx], ...updates };
-    return saveData('rrb_flashcards', cards);
+    return saveData(STORAGE_KEYS.FLASHCARDS, cards);
   }
   return false;
 }
 function deleteFlashcard(id) {
   const cards = getFlashcards().filter(c => c.id !== id);
-  return saveData('rrb_flashcards', cards);
+  return saveData(STORAGE_KEYS.FLASHCARDS, cards);
 }
 function getDueFlashcards() {
   const today = todayStr();
@@ -320,8 +342,8 @@ function generateFlashcardsFromTopics() {
 }
 
 // ---------- ACHIEVEMENTS ----------
-function getAchievementsData() { return getData('rrb_achievements', { unlocked: [], unlockedDates: {}, bonusXP: 0 }); }
-function saveAchievementsData(data) { return saveData('rrb_achievements', data); }
+function getAchievementsData() { return getData(STORAGE_KEYS.ACHIEVEMENTS, { unlocked: [], unlockedDates: {}, bonusXP: 0 }); }
+function saveAchievementsData(data) { return saveData(STORAGE_KEYS.ACHIEVEMENTS, data); }
 function unlockAchievement(id) {
   const data = getAchievementsData();
   if (data.unlocked.includes(id)) return false;
@@ -334,20 +356,20 @@ function unlockAchievement(id) {
 function isAchievementUnlocked(id) { return getAchievementsData().unlocked.includes(id); }
 
 // ---------- EXAM DATE ----------
-function getExamDate() { return getData('rrb_exam_date', null); }
-function setExamDate(dateStr) { return saveData('rrb_exam_date', dateStr); }
+function getExamDate() { return getData(STORAGE_KEYS.EXAM_DATE, null); }
+function setExamDate(dateStr) { return saveData(STORAGE_KEYS.EXAM_DATE, dateStr); }
 
 // ---------- DAILY PLAN ----------
 function getTodayPlanData() {
   const today = todayStr();
-  const plans = getData('rrb_daily_plans', {});
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   return plans[today] || { tasks: [], date: today };
 }
 function saveTodayPlanData(planData) {
   const today = todayStr();
-  const plans = getData('rrb_daily_plans', {});
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   plans[today] = { ...planData, date: today };
-  return saveData('rrb_daily_plans', plans);
+  return saveData(STORAGE_KEYS.DAILY_PLANS, plans);
 }
 function addPlanTask(task) {
   const plan = getTodayPlanData();
@@ -373,14 +395,14 @@ function deletePlanTask(taskId) {
 }
 function clearTodayPlan() {
   const today = todayStr();
-  const plans = getData('rrb_daily_plans', {});
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   delete plans[today];
-  return saveData('rrb_daily_plans', plans);
+  return saveData(STORAGE_KEYS.DAILY_PLANS, plans);
 }
 function copyUnfinishedFromYesterday() {
   const today = todayStr();
   const yesterday = addDays(today, -1);
-  const plans = getData('rrb_daily_plans', {});
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   const yPlan = plans[yesterday];
   if (!yPlan || !yPlan.tasks) return 0;
   const unfinished = yPlan.tasks.filter(t => !t.done);
@@ -390,11 +412,11 @@ function copyUnfinishedFromYesterday() {
     todayPlan.tasks.push({ ...t, id: generateId('task'), done: false, copiedFrom: yesterday });
   });
   plans[today] = todayPlan;
-  saveData('rrb_daily_plans', plans);
+  saveData(STORAGE_KEYS.DAILY_PLANS, plans);
   return unfinished.length;
 }
 function getPlanHistory(days = 7) {
-  const plans = getData('rrb_daily_plans', {});
+  const plans = getData(STORAGE_KEYS.DAILY_PLANS, {});
   const history = [];
   for (let i = days - 1; i >= 0; i--) {
     const date = addDays(todayStr(), -i);
@@ -411,17 +433,17 @@ function getPlanHistory(days = 7) {
 }
 
 // ---------- PLAN TEMPLATES ----------
-function getPlanTemplates() { return getData('rrb_plan_templates', []); }
+function getPlanTemplates() { return getData(STORAGE_KEYS.PLAN_TEMPLATES, []); }
 function savePlanTemplate(template) {
   const templates = getPlanTemplates();
   if (!template.id) template.id = generateId('tpl');
   template.createdAt = new Date().toISOString();
   templates.push(template);
-  return saveData('rrb_plan_templates', templates);
+  return saveData(STORAGE_KEYS.PLAN_TEMPLATES, templates);
 }
 function deletePlanTemplate(id) {
   const templates = getPlanTemplates().filter(t => t.id !== id);
-  return saveData('rrb_plan_templates', templates);
+  return saveData(STORAGE_KEYS.PLAN_TEMPLATES, templates);
 }
 function applyPlanTemplate(templateId) {
   const templates = getPlanTemplates();
