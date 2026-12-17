@@ -5,6 +5,29 @@
 let studyChartInstance = null;
 
 // ---------- INIT ----------
+document.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('statSyllabus')) return;
+
+  checkAndCopyYesterday();
+  renderWelcome();
+  renderExamCountdown();
+  renderStats();
+  renderAIPlan();
+  attachPlanEvents();
+  renderWeeklyReport();
+  renderProbability();
+  renderRevisionDue();
+  renderBreakAnalytics();
+  renderStudyChart();
+  initReminders();
+  attachTemplateEvents();
+  renderWeakSubtopics();
+  renderRecentSessions();
+  renderTodayTimeline();
+  renderStudyAnalytics();
+  renderTopTasks();
+});
+// ---------- INIT ----------
 // Jab cloud se naya data aaye, UI refresh karo
 window.addEventListener('data-synced', () => {
   console.log("🔄 Data synced, UI refresh kar rahe hain...");

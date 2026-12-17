@@ -81,10 +81,11 @@ function clearAllData() {
 // ---------- CLOUD SYNC LISTENER (NEW DEVICE PAR DATA LAANE KE LIYE) ----------
 // ---------- CLOUD SYNC LISTENER ----------
 // ---------- CLOUD SYNC LISTENER (NO RELOAD) ----------
+// ---------- CLOUD SYNC LISTENER (NO RELOAD) ----------
 window.addEventListener('user-ready', async () => {
   console.log("🟢 user-ready: cloud se data load kar rahe hain...");
 
-  // 1. Cloud se data load karo (agar cloud mein data hai)
+  // 1. Cloud se data load karo
   const cloudData = await loadUserData();
 
   if (cloudData && Object.keys(cloudData).length > 0) {
@@ -95,10 +96,12 @@ window.addEventListener('user-ready', async () => {
     });
     isSyncing = false;
     console.log("✅ Cloud data loaded to localStorage");
-    // ✅ RELOAD NAHI karenge! Data localStorage mein aa gaya, ab UI apne aap update ho jayega
+    
+    // ✅ UI refresh event bhejo
     window.dispatchEvent(new CustomEvent('data-synced'));
+    
   } else {
-    // Cloud empty hai — local data cloud pe upload karo
+    // Cloud empty hai — local data upload karo
     const localTopics = localStorage.getItem(STORAGE_KEYS.TOPICS);
     if (localTopics && JSON.parse(localTopics).length > 0) {
       console.log("⚠️ Cloud empty, local data upload kar rahe hain...");
@@ -131,11 +134,6 @@ window.addEventListener('user-ready', async () => {
     });
     isSyncing = false;
 
-    if (changed) {
-      console.log('🔄 Dusre device se naya data aaya (reload nahi karenge)');
-      // ✅ RELOAD NAHI karenge! Bas event bhejo
-      window.dispatchEvent(new CustomEvent('data-synced'));
-    }
   });
 });
 
