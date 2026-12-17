@@ -1,120 +1,144 @@
 /* ============================
-   AUTH.JS — Demo Login System
+   AUTH.JS — Firebase Login System
    ============================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-// ---------- LOGIN WITH FORM ----------
-function loginWithForm(name, email, password) {
-  // Basic validation
-  if (!name || name.trim().length < 2) {
-    return { success: false, message: 'Naam kam se kam 2 letters ka hona chahiye' };
-  }
-  if (!email || !email.includes('@')) {
-    return { success: false, message: 'Sahi email daalo' };
-  }
-  if (!password || password.length < 3) {
-    return { success: false, message: 'Password kam se kam 3 characters ka hona chahiye' };
-  }
+// 🔴 APNA FIREBASE CONFIG YAHAN PASTE KARO
+const firebaseConfig = {
+  apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
+  authDomain: "rrb-ntpc-tracker.firebaseapp.com",
+  projectId: "rrb-ntpc-tracker",
+  storageBucket: "rrb-ntpc-tracker.firebasestorage.app",
+  messagingSenderId: "487202422269",
+  appId: "1:487202422269:web:af09fac7a334d156fc2d94"
+};
 
-  const user = {
-    name: name.trim(),
-    email: email.trim(),
-    loginDate: todayStr(),
-    loginTime: new Date().toISOString(),
-    type: 'form'
-  };
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 
-  saveUser(user);
-  return { success: true, user };
+function showError(msg) {
+  const el = document.getElementById('loginError');
+  if (!el) return;
+  el.textContent = '❌ ' + msg;
+  el.classList.add('show');
 }
 
-// ---------- LOGIN AS GOOGLE (Demo) ----------
-function loginAsGoogle() {
-  const user = {
-    name: 'Google User',
-    email: 'google@demo.com',
-    loginDate: todayStr(),
-    loginTime: new Date().toISOString(),
-    type: 'google'
-  };
-  saveUser(user);
-  return { success: true, user };
+function clearError() {
+  const el = document.getElementById('loginError');
+  if (!el) return;
+  el.textContent = '';
+  el.classList.remove('show');
 }
 
-// ---------- LOGIN AS GUEST ----------
-function loginAsGuest() {
+function saveUserLocal(firebaseUser, name) {
   const user = {
-    name: 'Guest',
-    email: 'guest@demo.com',
-    loginDate: todayStr(),
-    loginTime: new Date().toISOString(),
-    type: 'guest'
+    name: name || firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : 'User'),
+    email: firebaseUser.email,
+    uid: firebaseUser.uid,
+    loginDate: new Date().toISOString().split('T')[0],
+    loginTime: new Date().toISOString()
   };
-  saveUser(user);
-  return { success: true, user };
+  localStorage.setItem('rrb_user', JSON.stringify(user));
 }
 
-// ---------- INIT LOGIN PAGE ----------
 function initLoginPage() {
   const form = document.getElementById('loginForm');
-  const errorEl = document.getElementById('loginError');
   const googleBtn = document.getElementById('googleBtn');
   const skipBtn = document.getElementById('skipBtn');
 
-  // Agar user already logged in hai → direct dashboard
-  if (isLoggedIn()) {
-    window.location.href = 'dashboard.html';
-    return;
-  }
+  // Already logged in -> dashboard
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      window.location.href = 'dashboard.html';
+    }
+  });
 
-  // Form submit
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      
-      const name = document.getElementById('nameInput').value;
-      const email = document.getElementById('emailInput').value;
+      clearError();
+
+      const name = document.getElementById('nameInput').value.trim();
+      const email = document.getElementById('emailInput').value.trim();
       const password = document.getElementById('passwordInput').value;
 
-      const result = loginWithForm(name, email, password);
+      if (!email || !password) {
+        showError('Email aur password zaroori hai');
+        return;
+      }
+      if (password.length < 6) {
+        showError('Password kam se kam 6 characters ka hona chahiye');
+        return;
+      }
 
-      if (result.success) {
-        showToast('Login successful! 🎉', 'success');
-        setTimeout(() => {
-          window.location.href = 'dashboard.html';
-        }, 500);
-      } else {
-        errorEl.textContent = '❌ ' + result.message;
-        errorEl.classList.add('show');
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Please wait...';
+
+      try {
+        // Try login first
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        saveUserLocal(cred.user, name);
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        // If user not found -> signup
+        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+          try {
+            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            saveUserLocal(cred.user, name);
+            window.location.href = 'dashboard.html';
+          } catch (signupErr) {
+            showError(signupErr.message);
+          }
+        } else {
+          showError(err.message);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Login / Sign Up';
       }
     });
   }
 
-  // Google button
   if (googleBtn) {
-    googleBtn.addEventListener('click', () => {
-      loginAsGoogle();
-      showToast('Google login (demo) ✅', 'success');
-      setTimeout(() => {
+    googleBtn.addEventListener('click', async () => {
+      clearError();
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        saveUserLocal(result.user);
         window.location.href = 'dashboard.html';
-      }, 500);
+      } catch (err) {
+        showError(err.message);
+      }
     });
   }
 
-  // Skip button
   if (skipBtn) {
     skipBtn.addEventListener('click', () => {
-      loginAsGuest();
-      showToast('Welcome, Guest! 👋', 'info');
-      setTimeout(() => {
-        window.location.href = 'dashboard.html';
-      }, 500);
+      const guest = {
+        name: 'Guest',
+        email: 'guest@local',
+        uid: 'guest-' + Date.now(),
+        type: 'guest',
+        loginDate: new Date().toISOString().split('T')[0],
+        loginTime: new Date().toISOString()
+      };
+      localStorage.setItem('rrb_user', JSON.stringify(guest));
+      window.location.href = 'dashboard.html';
     });
   }
 }
 
-// ---------- INIT ----------
 document.addEventListener('DOMContentLoaded', () => {
-  // Only run on login page
   if (document.getElementById('loginForm')) {
     initLoginPage();
   }

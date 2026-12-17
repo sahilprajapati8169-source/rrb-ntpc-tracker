@@ -6,19 +6,7 @@
 
 // layout.js ke top par
 import './auth-guard.js';
-
-
-(function checkAuth() {
-  const currentPage = window.location.pathname.split('/').pop() || 'index.html';
-  const publicPages = ['index.html', ''];
-
-  if (publicPages.includes(currentPage)) return;
-
-  const user = localStorage.getItem('rrb_user');
-  if (!user) {
-    window.location.href = 'index.html';
-  }
-})();
+import { logout as firebaseLogout } from './auth-guard.js';
 
 // ---------- MENU CONFIG ----------
 const MENU_ITEMS = [
@@ -191,8 +179,7 @@ function attachLayoutEvents() {
     logoutMenuBtn.addEventListener('click', async () => {
       const ok = await confirmAction('Logout karna hai?', 'Logout');
       if (ok) {
-        logout();
-        window.location.href = 'index.html';
+        firebaseLogout(); // ✅ Ye Firebase se logout karega aur login.html par bhej dega
       }
     });
   }
@@ -203,8 +190,7 @@ function attachLayoutEvents() {
     sidebarLogoutBtn.addEventListener('click', async () => {
       const ok = await confirmAction('Logout karna hai?', 'Logout');
       if (ok) {
-        logout();
-        window.location.href = 'index.html';
+        firebaseLogout(); // ✅ Ye Firebase se logout karega aur login.html par bhej dega
       }
     });
   }

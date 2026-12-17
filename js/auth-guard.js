@@ -2,35 +2,33 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// 🔴 YAHAN APNA FIREBASE CONFIG PASTE KARO
 const firebaseConfig = {
-  apiKey: "YAHAN_PASTE_KARO",
-  authDomain: "YAHAN_PASTE_KARO",
-  projectId: "YAHAN_PASTE_KARO",
-  storageBucket: "YAHAN_PASTE_KARO",
-  messagingSenderId: "YAHAN_PASTE_KARO",
-  appId: "YAHAN_PASTE_KARO"
+  apiKey: "AIzaSyAHOSBK38gTUC10HXv2pvDPRTOGrKP9shc",
+  authDomain: "rrb-ntpc-tracker.firebaseapp.com",
+  projectId: "rrb-ntpc-tracker",
+  storageBucket: "rrb-ntpc-tracker.firebasestorage.app",
+  messagingSenderId: "487202422269",
+  appId: "1:487202422269:web:af09fac7a334d156fc2d94"
 };
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// ✅ FIX: Pehle wait karo jab tak Firebase auth state check na kar le
-let authChecked = false;
-
 onAuthStateChanged(auth, (user) => {
-  authChecked = true;
-  
+  const isLoginPage = window.location.pathname.includes('login.html') || window.location.pathname === '/' || window.location.pathname.endsWith('/');
+
   if (user) {
-    // User login hai
     console.log("✅ User Logged In:", user.email, "UID:", user.uid);
     window.dispatchEvent(new CustomEvent('user-ready', { detail: user }));
   } else {
-    // User login nahi hai — tabhi redirect karo
-    console.log("❌ User login nahi hai, login.html par bhej rahe hain");
-    // Agar pehle se login.html par hain to redirect mat karo
-    if (!window.location.pathname.includes('login.html')) {
+    const localUser = localStorage.getItem('rrb_user');
+    if (localUser && JSON.parse(localUser).type === 'guest') {
+      // Guest mode allowed
+      return;
+    }
+    if (!isLoginPage) {
+      console.log("❌ No user, redirecting to login");
       window.location.href = 'login.html';
     }
   }
@@ -38,10 +36,7 @@ onAuthStateChanged(auth, (user) => {
 
 export async function saveUserData(data) {
   const user = auth.currentUser;
-  if (!user) {
-    console.error("❌ saveUserData: User login nahi hai");
-    return;
-  }
+  if (!user) return;
   try {
     await setDoc(doc(db, "users", user.uid), data, { merge: true });
     console.log("✅ Cloud sync success!");
@@ -74,6 +69,7 @@ export function listenUserData(callback) {
 
 export function logout() {
   signOut(auth).then(() => {
+    localStorage.removeItem('rrb_user');
     window.location.href = 'login.html';
   });
 }
