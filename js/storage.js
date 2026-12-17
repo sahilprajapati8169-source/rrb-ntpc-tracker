@@ -537,12 +537,13 @@ function updateTopicQuestionsFromSubtopics(topicId) {
   if (!topic) return false;
   const subtopics = topic.subtopics || [];
   if (subtopics.length === 0) return false;
-  let totalAttempted = 0, totalCorrect = 0;
+  let totalQ = 0, totalAttempted = 0, totalCorrect = 0;
   subtopics.forEach(s => {
+    totalQ += s.questions?.total || 0;
     totalAttempted += s.questions?.attempted || 0;
     totalCorrect += s.questions?.correct || 0;
   });
-  topic.questions = { attempted: totalAttempted, correct: totalCorrect };
+  topic.questions = { total: totalQ, attempted: totalAttempted, correct: totalCorrect };
   saveTopic(topic);
   return true;
 }

@@ -5989,3 +5989,10 @@
     font-size: 16px;
   }
 }
+
+.st-result-accuracy {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}

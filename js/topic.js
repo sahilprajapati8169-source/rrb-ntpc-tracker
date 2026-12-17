@@ -172,18 +172,15 @@ function renderRevisions(topic) {
 
 // ---------- QUESTIONS ----------
 function renderQuestions(topic) {
-  const q = topic.questions || { attempted: 0, correct: 0 };
-
+  const q = topic.questions || { total: 0, attempted: 0, correct: 0 };
   setText('qAttempted', q.attempted);
   setText('qCorrect', q.correct);
-
   if (q.attempted > 0) {
     const acc = percent(q.correct, q.attempted);
     setText('qAccuracy', acc + '%');
   } else {
     setText('qAccuracy', '—');
   }
-
   const inputA = document.getElementById('inputAttempted');
   const inputC = document.getElementById('inputCorrect');
   if (inputA) inputA.value = q.attempted || '';
@@ -608,27 +605,31 @@ function renderSubtopicCard(sub, index) {
           </div>
 
           <!-- 3. Test Result Output -->
-          <div class="st-panel st-panel-result">
-            <div class="st-panel-title">📊 TEST RESULT</div>
-            <div class="st-result-row">
-              <div class="st-result-item">
-                <div class="st-result-val">${q.attempted}</div>
-                <div class="st-result-lbl">Attempted</div>
-              </div>
-              <div class="st-result-item">
-                <div class="st-result-val">${q.correct}</div>
-                <div class="st-result-lbl">Correct</div>
-              </div>
-              <div class="st-result-item">
-                <div class="st-result-val">${q.attempted > 0 ? acc + '%' : '—'}</div>
-                <div class="st-result-lbl">Accuracy</div>
-              </div>
-            </div>
-            ${q.attempted > 0 ? `
-              <div class="progress" style="margin-top:10px;">
-                <div class="progress-bar ${accClass}" style="width:${acc}%;"></div>
-              </div>` : ''}
-          </div>
+          <!-- 3. Test Result Output -->
+<div class="st-panel st-panel-result">
+  <div class="st-panel-title">📊 TEST RESULT</div>
+  <div class="st-result-row">
+    <div class="st-result-item">
+      <div class="st-result-val">${q.total || q.attempted || 0}</div>
+      <div class="st-result-lbl">Questions</div>
+    </div>
+    <div class="st-result-item">
+      <div class="st-result-val">${q.attempted || 0}</div>
+      <div class="st-result-lbl">Attempted</div>
+    </div>
+    <div class="st-result-item">
+      <div class="st-result-val">${q.correct || 0}</div>
+      <div class="st-result-lbl">Correct</div>
+    </div>
+  </div>
+  ${q.attempted > 0 ? `
+    <div class="st-result-accuracy">
+      Accuracy: <strong>${acc}%</strong>
+    </div>
+    <div class="progress" style="margin-top:6px;">
+      <div class="progress-bar ${accClass}" style="width:${acc}%;"></div>
+    </div>` : ''}
+</div>
 
         </div>
 
@@ -656,16 +657,16 @@ function renderSubtopicCard(sub, index) {
             <button type="button" class="btn btn-warning btn-sm btn-block mt-2" data-st-add-fc>📐 Add Formula</button>
           </div>
 
-          <!-- 3. Question / Answer / Total Input -->
-          <div class="st-input-panel">
-            <div class="st-input-title">📊 TEST INPUT</div>
-            <div class="st-question-grid">
-              <input type="number" class="form-input st-q-input" placeholder="Question" min="0" value="${q.attempted || ''}" data-input-attempted />
-              <input type="number" class="form-input st-q-input" placeholder="Answer" min="0" value="${q.correct || ''}" data-input-correct />
-              <input type="number" class="form-input st-q-input" placeholder="Total" min="0" data-input-total />
-            </div>
-            <button type="button" class="btn btn-success btn-sm btn-block mt-2" data-save-questions>💾 Save Result</button>
-          </div>
+          <!-- 3. Question / Answer / Correct Input -->
+<div class="st-input-panel">
+  <div class="st-input-title">📊 TEST INPUT</div>
+  <div class="st-question-grid">
+    <input type="number" class="form-input st-q-input" placeholder="Question" min="0" value="${q.total || ''}" data-input-total />
+    <input type="number" class="form-input st-q-input" placeholder="Answer" min="0" value="${q.attempted || ''}" data-input-attempted />
+    <input type="number" class="form-input st-q-input" placeholder="Correct" min="0" value="${q.correct || ''}" data-input-correct />
+  </div>
+  <button type="button" class="btn btn-success btn-sm btn-block mt-2" data-save-questions>💾 Save Result</button>
+</div>
 
           <!-- 4. Revision Auto Button -->
           <div class="st-input-panel st-rev-panel">
@@ -817,37 +818,45 @@ function attachSubtopicEvents() {
     }
 
     // 7. SAVE QUESTIONS (Question / Answer / Total)
-    if (e.target.closest('[data-save-questions]')) {
-      e.preventDefault();
-      e.stopPropagation();
-      const inputA = card.querySelector('[data-input-attempted]');
-      const inputC = card.querySelector('[data-input-correct]');
-      const inputT = card.querySelector('[data-input-total]');
-      const attempted = parseInt(inputA.value) || 0;
-      const correct = parseInt(inputC.value) || 0;
-      const total = parseInt(inputT.value) || attempted;
+    // 7. SAVE QUESTIONS (Question / Answer / Correct)
+if (e.target.closest('[data-save-questions]')) {
+  e.preventDefault();
+  e.stopPropagation();
+  const inputT = card.querySelector('[data-input-total]');       // Total Questions
+  const inputA = card.querySelector('[data-input-attempted]');   // Attempted (Answer)
+  const inputC = card.querySelector('[data-input-correct]');     // Correct
 
-      if (correct > total) {
-        showToast('Correct > Total nahi ho sakta ❌', 'danger');
-        return;
-      }
+  const totalQ = parseInt(inputT.value) || 0;
+  const attempted = parseInt(inputA.value) || 0;
+  const correct = parseInt(inputC.value) || 0;
 
-      const topic = getTopic(currentTopicId);
-      const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
-      if (!sub) return;
-      sub.questions = { attempted, correct, total };
-      saveTopic(topic);
+  if (attempted > totalQ) {
+    showToast('Attempted > Total Questions nahi ho sakta ❌', 'danger');
+    return;
+  }
+  if (correct > attempted) {
+    showToast('Correct > Attempted nahi ho sakta ❌', 'danger');
+    return;
+  }
 
-      // Sum to topic
-      if (typeof updateTopicQuestionsFromSubtopics === 'function') {
-        updateTopicQuestionsFromSubtopics(currentTopicId);
-      }
+  const topic = getTopic(currentTopicId);
+  const sub = (topic?.subtopics || []).find(s => s.id === subtopicId);
+  if (!sub) return;
+  
+  // Save: total (Question), attempted (Answer), correct (Correct)
+  sub.questions = { total: totalQ, attempted, correct };
+  saveTopic(topic);
 
-      renderTopic(getTopic(currentTopicId));
-      reopenSubtopicCard(subtopicId);
-      showToast('Test result saved 📊', 'success');
-      return;
-    }
+  // Sum to topic
+  if (typeof updateTopicQuestionsFromSubtopics === 'function') {
+    updateTopicQuestionsFromSubtopics(currentTopicId);
+  }
+
+  renderTopic(getTopic(currentTopicId));
+  reopenSubtopicCard(subtopicId);
+  showToast('Test result saved 📊', 'success');
+  return;
+}
 
     // 8. REVISION AUTO BUTTON
     if (e.target.closest('[data-revise-now]')) {
