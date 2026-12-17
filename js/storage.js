@@ -79,29 +79,44 @@ function clearAllData() {
 }
 
 // ---------- CLOUD SYNC LISTENER (NEW DEVICE PAR DATA LAANE KE LIYE) ----------
+// ---------- CLOUD SYNC LISTENER ----------
+let hasLoadedFromCloud = false; // ✅ Flag taaki sirf ek baar load ho
+
 window.addEventListener('user-ready', async () => {
+  if (hasLoadedFromCloud) return;
   console.log("🟢 user-ready event mila, cloud se data load kar rahe hain...");
   
-  // 1. Pehle ek baar cloud se data load karo
+  // 1. Cloud se data load karo
   const cloudData = await loadUserData();
   
   if (cloudData && Object.keys(cloudData).length > 0) {
-    isSyncing = true; // Flag set karo taaki wapas cloud pe na bheje
+    isSyncing = true;
     console.log("📥 Cloud se data mila, localStorage mein daal rahe hain...");
     
+    let changed = false;
     Object.keys(cloudData).forEach(key => {
-      localStorage.setItem(key, JSON.stringify(cloudData[key]));
+      const localRaw = localStorage.getItem(key);
+      const cloudStr = JSON.stringify(cloudData[key]);
+      if (localRaw !== cloudStr) {
+        localStorage.setItem(key, cloudStr);
+        changed = true;
+      }
     });
     
     isSyncing = false;
-    
-    // Page reload karo taaki naya data dikhe
-    console.log("🔄 Page reload ho raha hai naya data dikhane ke liye...");
-    setTimeout(() => window.location.reload(), 500);
+    hasLoadedFromCloud = true;
+
+    if (changed) {
+      console.log("🔄 Data update hua, page reload ho raha hai...");
+      // ✅ Reload ki jagah event bhejo, ya ek baar reload karo
+      window.dispatchEvent(new CustomEvent('data-synced'));
+      // Agar tumhare dashboard.js mein data-synced listener nahi hai, to reload karo:
+      setTimeout(() => window.location.reload(), 500);
+    }
     return;
   }
   
-  // 2. Agar cloud empty hai, to local data cloud pe upload karo (migration)
+  // 2. Cloud empty hai to local data upload karo
   const localTopics = localStorage.getItem(STORAGE_KEYS.TOPICS);
   if (localTopics && JSON.parse(localTopics).length > 0) {
     console.log("⚠️ Cloud empty hai, local data upload kar rahe hain...");
@@ -116,11 +131,15 @@ window.addEventListener('user-ready', async () => {
     console.log("✅ Local data cloud pe upload ho gaya!");
   }
   
+  hasLoadedFromCloud = true;
+
   // 3. Real-time listener lagao (dusre device se change aane par)
   listenUserData((newCloudData) => {
     if (!newCloudData) return;
-    isSyncing = true;
+    if (isSyncing) return; // Agar khud sync kar rahe hain to ignore
+    
     let changed = false;
+    isSyncing = true;
     
     Object.keys(newCloudData).forEach(key => {
       const localRaw = localStorage.getItem(key);
@@ -134,7 +153,8 @@ window.addEventListener('user-ready', async () => {
     isSyncing = false;
     
     if (changed) {
-      console.log('🔄 Cloud se naya data aaya, page reload...');
+      console.log('🔄 Dusre device se naya data aaya, page reload...');
+      // ✅ Sirf tab reload karo jab dusre device se aaya ho
       window.location.reload();
     }
   });
