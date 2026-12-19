@@ -128,85 +128,104 @@
           </div>
         </div>
 
-        <!-- IDLE: Setup Card -->
-        <div class="card timer-setup" id="setupCard">
-          <div class="timer-setup-icon">⏱️</div>
-          <h2>Ready to focus?</h2>
-          <p>Subject, topic aur session type select karke start karo</p>
+        <!-- IDLE: Setup Launcher + Collapsible Form -->
+<div class="card timer-setup" id="setupCard">
+  <div class="timer-setup-icon">⏱️</div>
+  <h2>Ready to Focus?</h2>
+  <p id="setupSubtext">Apna study session start karne ke liye niche click karo</p>
 
-          <!-- Subject + Topic + Subtopic -->
-          <div class="grid grid-2 gap-3" style="text-align: left; margin-bottom: var(--space-4);">
-            <div class="form-group">
-              <label class="form-label">Subject</label>
-              <select id="subjectSelect" class="form-select"></select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Topic</label>
-              <select id="topicSelect" class="form-select"></select>
-            </div>
-          </div>
+  <!-- Main Action Button -->
+  <button class="btn btn-primary btn-lg btn-block" id="openSetupBtn">
+    ⚙️ Set Study Session
+  </button>
 
-          <div class="form-group" style="text-align: left; margin-bottom: var(--space-4);">
-            <label class="form-label">Subtopic (optional)</label>
-            <select id="subtopicSelect" class="form-select"></select>
-          </div>
+  <!-- Quick Start from Task (sirf tab dikhega jab taskId URL mein ho) -->
+  <button class="btn btn-success btn-lg btn-block hidden" id="quickStartTaskBtn" style="margin-top: 10px;">
+    🚀 Start Task Now
+  </button>
 
-          <!-- Session Type -->
-          <div style="text-align: left; margin-bottom: var(--space-4);">
-            <label class="form-label">Session Type</label>
-            <div class="timer-session-type-chips" id="sessionTypeChips">
-              <button type="button" class="timer-type-chip active" data-session-type="study">📖 New Study</button>
-              <button type="button" class="timer-type-chip" data-session-type="revision">🔁 Revision</button>
-              <button type="button" class="timer-type-chip" data-session-type="practice">📝 Practice / Test</button>
-              <button type="button" class="timer-type-chip" data-session-type="custom">🎯 Custom</button>
-            </div>
-          </div>
+  <!-- Collapsible Setup Form -->
+  <div class="setup-collapse hidden" id="setupCollapse">
+    <div style="text-align: left; margin-top: var(--space-4);">
 
-          <!-- Target Time -->
-          <div style="text-align: left; margin-bottom: var(--space-4);">
-            <label class="form-label">Target Time</label>
-            <div class="timer-target-chips" id="targetTimeChips">
-              <button type="button" class="timer-target-chip" data-target="15">15m</button>
-              <button type="button" class="timer-target-chip active" data-target="30">30m</button>
-              <button type="button" class="timer-target-chip" data-target="45">45m</button>
-              <button type="button" class="timer-target-chip" data-target="60">1h</button>
-              <button type="button" class="timer-target-chip" data-target="120">2h</button>
-              <button type="button" class="timer-target-chip" data-target="custom">Custom</button>
-            </div>
-            <div id="customTargetWrap" class="hidden" style="margin-top: var(--space-2);">
-              <input type="number" id="customTargetInput" class="form-input" placeholder="Minutes (e.g. 25)" min="5" max="300" />
-            </div>
-          </div>
-
-          <!-- Break Settings -->
-          <div style="text-align: left; margin-bottom: var(--space-4);">
-            <label class="form-label">Break Settings</label>
-            <div class="grid grid-2 gap-3">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-size: 12px;">Focus session (min)</label>
-                <input type="number" id="focusSessionInput" class="form-input" value="45" min="10" max="120" />
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-size: 12px;">Short break (min)</label>
-                <input type="number" id="shortBreakInput" class="form-input" value="5" min="1" max="15" />
-              </div>
-            </div>
-            <div class="grid grid-2 gap-3" style="margin-top: var(--space-2);">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-size: 12px;">Medium break (min)</label>
-                <input type="number" id="mediumBreakInput" class="form-input" value="10" min="1" max="30" />
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-size: 12px;">Long break (min)</label>
-                <input type="number" id="longBreakInput" class="form-input" value="20" min="5" max="60" />
-              </div>
-            </div>
-          </div>
-
-          <button class="btn btn-primary btn-lg btn-block" id="startBtn">
-            ▶️ Start Session
-          </button>
+      <!-- Subject + Topic -->
+      <div class="setup-section-label">📚 WHAT TO STUDY?</div>
+      <div class="grid grid-2 gap-3" style="margin-bottom: var(--space-4);">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Subject</label>
+          <select id="subjectSelect" class="form-select"></select>
         </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Topic</label>
+          <select id="topicSelect" class="form-select"></select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: var(--space-4);">
+        <label class="form-label">Subtopic (optional)</label>
+        <select id="subtopicSelect" class="form-select"></select>
+      </div>
+
+      <!-- Session Type -->
+      <div class="setup-section-label">🎯 SESSION TYPE</div>
+      <div style="margin-bottom: var(--space-4);">
+        <div class="timer-session-type-chips" id="sessionTypeChips">
+          <button type="button" class="timer-type-chip active" data-session-type="study">📖 New Study</button>
+          <button type="button" class="timer-type-chip" data-session-type="revision">🔁 Revision</button>
+          <button type="button" class="timer-type-chip" data-session-type="practice">📝 Practice / Test</button>
+          <button type="button" class="timer-type-chip" data-session-type="custom">🎯 Custom</button>
+        </div>
+      </div>
+
+      <!-- Target Time -->
+      <div class="setup-section-label">⏱ TARGET TIME</div>
+      <div style="margin-bottom: var(--space-4);">
+        <div class="timer-target-chips" id="targetTimeChips">
+          <button type="button" class="timer-target-chip" data-target="15">15m</button>
+          <button type="button" class="timer-target-chip active" data-target="30">30m</button>
+          <button type="button" class="timer-target-chip" data-target="45">45m</button>
+          <button type="button" class="timer-target-chip" data-target="60">1h</button>
+          <button type="button" class="timer-target-chip" data-target="120">2h</button>
+          <button type="button" class="timer-target-chip" data-target="custom">Custom</button>
+        </div>
+        <div id="customTargetWrap" class="hidden" style="margin-top: var(--space-2);">
+          <input type="number" id="customTargetInput" class="form-input" placeholder="Minutes (e.g. 25)" min="5" max="300" />
+        </div>
+      </div>
+
+      <!-- Break Settings -->
+      <div class="setup-section-label">☕ BREAK SETTINGS</div>
+      <div style="margin-bottom: var(--space-4);">
+        <div class="grid grid-2 gap-3">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px;">Focus session (min)</label>
+            <input type="number" id="focusSessionInput" class="form-input" value="45" min="10" max="120" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px;">Short break (min)</label>
+            <input type="number" id="shortBreakInput" class="form-input" value="5" min="1" max="15" />
+          </div>
+        </div>
+        <div class="grid grid-2 gap-3" style="margin-top: var(--space-2);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px;">Medium break (min)</label>
+            <input type="number" id="mediumBreakInput" class="form-input" value="10" min="1" max="30" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 12px;">Long break (min)</label>
+            <input type="number" id="longBreakInput" class="form-input" value="20" min="5" max="60" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <button class="btn btn-primary btn-lg btn-block" id="startBtn">
+        ▶️ Start Session
+      </button>
+
+    </div>
+  </div>
+</div>
 
         <!-- ACTIVE: Timer Card -->
         <div class="card hidden" id="timerCard">

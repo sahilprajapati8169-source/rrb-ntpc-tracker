@@ -153,6 +153,27 @@ function populateSubtopics(topicId) {
 
 // ---------- ATTACH EVENTS ----------
 function attachEvents() {
+  // ---------- SETUP TOGGLE ----------
+document.getElementById('openSetupBtn')?.addEventListener('click', () => {
+  const collapse = document.getElementById('setupCollapse');
+  const btn = document.getElementById('openSetupBtn');
+  if (!collapse) return;
+
+  const isHidden = collapse.classList.contains('hidden');
+  collapse.classList.toggle('hidden');
+
+  if (btn) {
+    btn.textContent = isHidden ? '✕ Close Setup' : '⚙️ Set Study Session';
+  }
+
+  // Agar Subject list khaali ho to populate karo
+  if (isHidden) {
+    const subjectSelect = document.getElementById('subjectSelect');
+    if (subjectSelect && subjectSelect.options.length <= 1) {
+      populateSubjects();
+    }
+  }
+});
   const subjectSelect = document.getElementById('subjectSelect');
   const topicSelect = document.getElementById('topicSelect');
   const startBtn = document.getElementById('startBtn');
@@ -833,10 +854,82 @@ function loadLinkedTaskFromURL() {
   if (!taskId) return;
   const task = getTaskById(taskId);
   if (!task) return;
+
   linkedTaskId = task.id;
   linkedTaskType = task.type || 'study';
   linkedTaskTargetMin = task.duration || 0;
+
+  // Task Banner dikhao
   renderTaskBanner(task);
+
+  // Quick Start button dikhao
+  const quickBtn = document.getElementById('quickStartTaskBtn');
+  if (quickBtn) {
+    quickBtn.classList.remove('hidden');
+    const durText = task.duration ? ` (${task.duration}m)` : '';
+    quickBtn.textContent = `🚀 Start: ${task.name || 'Task'}${durText}`;
+    quickBtn.onclick = () => quickStartFromTask(task);
+  }
+
+  // Main button ka text badal do
+  const openBtn = document.getElementById('openSetupBtn');
+  if (openBtn) openBtn.textContent = '⚙️ Change Setup / Manual Start';
+
+  // Subtext update karo
+  const subtext = document.getElementById('setupSubtext');
+  if (subtext) subtext.textContent = 'Task ready hai! "Start Task Now" dabao ya setup change karo';
+}
+
+// ---------- QUICK START FROM TASK ----------
+function quickStartFromTask(task) {
+  const topic = task.topicId ? getTopic(task.topicId) : null;
+
+  if (!topic) {
+    showToast('Task mein topic linked nahi hai — manual setup karo', 'warning');
+    document.getElementById('setupCollapse')?.classList.remove('hidden');
+    return;
+  }
+
+  session = {
+    id: generateId('s'),
+    subject: topic.subject,
+    topicId: topic.id,
+    topic: topic.name,
+    subtopicId: null,
+    subtopic: null,
+    sessionType: task.type || 'study',
+    targetMin: task.duration || 30,
+    startTime: new Date().toISOString(),
+    endTime: null,
+    segments: [],
+    totalStudy: 0,
+    totalBreak: 0,
+    breakCount: 0,
+    longestFocus: 0,
+    focusStreaks: 0,
+    taskId: task.id,
+    taskType: task.type || 'study'
+  };
+
+  targetTimeMin = session.targetMin;
+  currentSessionType = session.sessionType;
+  focusStreakCount = 0;
+
+  // UI switch
+  document.getElementById('setupCard').classList.add('hidden');
+  document.getElementById('timerCard').classList.remove('hidden');
+
+  // Set labels
+  document.getElementById('activeSubject').textContent = session.subject;
+  document.getElementById('activeTopic').textContent = session.topic;
+  const typeLabels = { study: '📖 New Study', revision: '🔁 Revision', practice: '📝 Practice / Test', custom: '🎯 Custom' };
+  document.getElementById('activeSessionType').textContent = typeLabels[session.sessionType] || '📖 New Study';
+  document.getElementById('targetLabel').textContent = session.targetMin + 'm';
+
+  startSegment('study');
+  setState(TIMER_STATE.STUDYING);
+  startAutoSave();
+  showToast('🚀 Task session started! Focus karo', 'success');
 }
 
 function renderTaskBanner(task) {

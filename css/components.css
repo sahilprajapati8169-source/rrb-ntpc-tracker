@@ -6226,3 +6226,54 @@
     align-items: stretch;
   }
 }
+
+/* ============================================================
+   TIMER SETUP COLLAPSE + TASK QUICK START
+   ============================================================ */
+
+.setup-collapse {
+  animation: setupSlideDown 0.3s ease;
+}
+
+@keyframes setupSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.setup-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--primary);
+  margin-bottom: var(--space-2);
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+}
+
+#quickStartTaskBtn {
+  font-weight: 700;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  border: none;
+  color: #fff;
+}
+
+#quickStartTaskBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+#openSetupBtn {
+  transition: var(--transition);
+}
+
+#openSetupBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 600px) {
+  .setup-section-label {
+    font-size: 10px;
+  }
+}
